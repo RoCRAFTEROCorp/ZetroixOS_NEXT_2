@@ -217,6 +217,36 @@ static void CheckSupported()
     ok(!SupportsHardwareIds(update, ids), "another device in a truncated list was accepted\n");
 }
 
+/* An RTX 2070 Max-Q (DEV_1F14) in an MSI laptop: a newer NVIDIA update for other OEMs' subsystems of the same chip
+ * (a truncated list) must not outrank the older one that lists this laptop's subsystem: its package has no driver
+ * this device can install (ERROR_NO_COMPAT_DRIVERS). */
+static void CheckRanking()
+{
+    std::vector<std::wstring> ids;
+    std::vector<CatalogUpdate> updates(2);
+
+    ids.push_back(L"PCI\\VEN_10DE&DEV_1F14&SUBSYS_12B41462&REV_A1");
+    ids.push_back(L"PCI\\VEN_10DE&DEV_1F14&SUBSYS_12B41462");
+    ids.push_back(L"PCI\\VEN_10DE&DEV_1F14");
+    updates[0].Title = L"NVIDIA Driver Update (32.0.15.7371)";
+    updates[0].Version = L"32.0.15.7371";
+    updates[0].Fit = 2;
+    while (updates[0].HardwareIds.size() < 300)
+        updates[0].HardwareIds.push_back(L"PCI\\VEN_10DE&DEV_1F14&SUBSYS_" + NumberText(updates[0].HardwareIds.size()) +
+                                         L"103C");
+    updates[1].Title = L"NVIDIA - Display - 31.0.15.2892";
+    updates[1].Version = L"31.0.15.2892";
+    updates[1].Fit = 1;
+    updates[1].HardwareIds.push_back(L"PCI\\VEN_10DE&DEV_1F14&SUBSYS_12B41462");
+    ok(SupportsHardwareIds(updates[0], ids), "same chip in a truncated list was rejected\n");
+    ok(HardwareIdMatch(updates[0], ids) == 0, "a core-only match scored %d\n", HardwareIdMatch(updates[0], ids));
+    ok(HardwareIdMatch(updates[1], ids) == 2, "the subsystem match scored %d\n", HardwareIdMatch(updates[1], ids));
+    for (CatalogUpdate &update : updates)
+        update.Match = HardwareIdMatch(update, ids);
+    RankUpdates(updates);
+    ok(updates[0].Title == L"NVIDIA - Display - 31.0.15.2892", "first update '%ls'\n", updates[0].Title.c_str());
+}
+
 static void CheckRanges(ULONGLONG size, size_t expected)
 {
     std::vector<std::pair<ULONGLONG, ULONGLONG>> ranges = DownloadRanges(size);
@@ -286,6 +316,7 @@ START_TEST(CatalogRules)
     CheckSearchCache();
     CheckSearchTerms();
     CheckSupported();
+    CheckRanking();
     CheckProductFit(L"Windows XP 64-Bit Edition Version 2003, Windows Server 2003", 26100, false, 0);
     CheckProductFit(L"Windows XP 64-Bit Edition Version 2003, Windows Server 2003", 20348, true, 0);
     CheckProductFit(L"Windows XP", 26100, false, 0);
