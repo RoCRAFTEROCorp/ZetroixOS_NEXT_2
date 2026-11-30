@@ -263,6 +263,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_io/IoPciRom.c
     ntos_io/IoStackLimits.c
     ntos_io/IoVpb.c
+    ntos_io/IoWdmVersion.c
     ntos_io/IoMdl.c
     ntos_io/IoModern.c
     ntos_io/IoNullDeviceKM.c
@@ -309,6 +310,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_ke/KeUnhandledException.c
     ntos_ke/KeDevQueue.c
     ntos_ke/KeCriticalRegionKM.c
+    ntos_ke/KeCrashDumpHeader.c
     ntos_ke/KeDpc.c
     ntos_ke/KeDpcFlush.c
     ntos_ke/KeDpcInsertRace.c
