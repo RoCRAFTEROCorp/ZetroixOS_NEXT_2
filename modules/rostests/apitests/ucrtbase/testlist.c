@@ -18,6 +18,7 @@ extern void func_exp(void);
 extern void func_hypot(void);
 extern void func_frexp(void);
 extern void func_log2(void);
+extern void func_log2_special_values(void);
 extern void func_ldexp(void);
 extern void func_fma(void);
 extern void func_log(void);
@@ -25,6 +26,7 @@ extern void func_log10(void);
 extern void func_log1p(void);
 extern void func_round(void);
 extern void func_setjmp(void);
+extern void func_rint(void);
 extern void func_sin(void);
 extern void func_remainder(void);
 extern void func_sqrt(void);
@@ -52,6 +54,7 @@ const struct test winetest_testlist[] =
     { "hypot", func_hypot },
     { "frexp", func_frexp },
     { "log2", func_log2 },
+    { "log2_special_values", func_log2_special_values },
     { "ldexp", func_ldexp },
     { "fma", func_fma },
     { "log", func_log },
@@ -59,6 +62,7 @@ const struct test winetest_testlist[] =
     { "log1p", func_log1p },
     { "round", func_round },
     { "setjmp", func_setjmp },
+    { "rint", func_rint },
     { "sin", func_sin },
     { "remainder", func_remainder },
     { "sqrt", func_sqrt },
