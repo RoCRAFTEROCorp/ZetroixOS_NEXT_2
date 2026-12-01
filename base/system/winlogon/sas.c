@@ -1740,12 +1740,24 @@ DoGenericAction(
     IN OUT PWLSESSION Session,
     IN DWORD wlxAction)
 {
+    DWORD dwSignIn;
+
     switch (wlxAction)
     {
         case WLX_SAS_ACTION_LOGON: /* 0x01 */
             if (Session->LogonState == STATE_LOGGED_OFF_SAS)
             {
-                if (!HandleLogon(Session))
+                dwSignIn = HandOverConsoleSignIn(Session);
+                if (dwSignIn == ERROR_SUCCESS || dwSignIn == ERROR_CANCELLED)
+                {
+                    CloseHandle(Session->UserToken);
+                    Session->UserToken = NULL;
+                    Session->LogonState = STATE_LOGGED_OFF;
+                    if (dwSignIn == ERROR_SUCCESS)
+                        EndConsoleSession();
+                    Session->Gina.Functions.WlxDisplaySASNotice(Session->Gina.Context);
+                }
+                else if (!HandleLogon(Session))
                 {
                     Session->LogonState = STATE_LOGGED_OFF;
                     HandleRemoteLogonDone(Session);
@@ -2179,11 +2191,6 @@ SASWindowProc(
         {
             switch(wParam)
             {
-                case LN_CONSOLE_KEY:
-                {
-                    HandleConsoleKey(Session, LOWORD(lParam), HIWORD(lParam));
-                    break;
-                }
                 case LN_MESSAGE_BEEP:
                 {
                     return HandleMessageBeep(Session, lParam);
@@ -2322,10 +2329,6 @@ SASWindowProc(
                 {
                     RestartDesktopCompositor(Session);
                 }
-            }
-            else if (wParam == CONSOLE_CLOCK_TIMER)
-            {
-                HandleConsoleClock(Session);
             }
             break;
         }

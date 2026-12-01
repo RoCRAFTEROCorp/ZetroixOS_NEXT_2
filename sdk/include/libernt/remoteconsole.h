@@ -11,7 +11,8 @@
 
 #define REMOTE_CONSOLE_CONNECT    1
 #define REMOTE_CONSOLE_DISCONNECT 2
-#define REMOTE_CONSOLE_TAKEOVER   3
+#define REMOTE_CONSOLE_ATTACH     3
+#define REMOTE_CONSOLE_ASK        4
 
 #define REMOTE_CONSOLE_KEY L"SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\RemoteSessions"
 
@@ -20,8 +21,21 @@ typedef struct _REMOTE_CONSOLE_MESSAGE
     ULONG Code;
     ULONG Status;
     ULONG Connection;
-    ULONG TakenOver;
     WCHAR UserName[257];
     WCHAR Domain[256];
     WCHAR Password[256];
 } REMOTE_CONSOLE_MESSAGE, *PREMOTE_CONSOLE_MESSAGE;
+
+#define SESSION_MANAGER_PIPE L"\\\\.\\pipe\\LiberNT-SessionManager"
+
+#define SESSION_MANAGER_CONSOLE_SIGNIN 1
+#define SESSION_MANAGER_CONSOLE_BUMP   2
+
+typedef struct _SESSION_MANAGER_MESSAGE
+{
+    ULONG Code;
+    ULONG Status;
+    ULONG Session;
+    UCHAR Sid[68];
+    WCHAR User[514];
+} SESSION_MANAGER_MESSAGE, *PSESSION_MANAGER_MESSAGE;
