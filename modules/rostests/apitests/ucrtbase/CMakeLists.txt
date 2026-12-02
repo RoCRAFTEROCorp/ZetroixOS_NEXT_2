@@ -10,6 +10,7 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID STREQUAL "Clang")
 endif()
 
 list(APPEND SOURCE
+    _ismbchira_l.c
     wcsncat_s.c
     wcsncpy_s.c
     wcsdup.c
@@ -35,8 +36,10 @@ list(APPEND SOURCE
     _mbsnccnt_l.c
     wcsnlen.c
     wcspbrk.c
+    _dpcomp.c
     wcsspn.c
     wcscpy_s.c
+    rounding_status.c
     ../crt/wcstombs.c
     ../crt/acos.c
     bsearch_s.c
@@ -119,6 +122,7 @@ list(APPEND SOURCE
     strrchr.c
     wcstol_status.c
     lround_boundary.c
+    _ismbbpunct_l.c
     mbrtoc32split.c
     ../crt/round.c
     memcmp.c
@@ -154,6 +158,7 @@ list(APPEND SOURCE
     _mbtowc_l.c
     asctime_s.c
     strtof_hex.c
+    _ismbbalnum_l.c
     wcstoull_range.c
     wcsrchr.c
     fdim.c
@@ -191,12 +196,14 @@ list(APPEND SOURCE
     _ismbbgraph_l.c
     wcsicmp.c
     nextafter.c
+    strerror_s.c
     atan2_quadrants.c
     strtok_s.c
     makepath_s.c
     wcschr.c
     wcscat_s.c
     testlist.c
+    _mbctohira_l.c
 )
 
 if(ARCH STREQUAL "i386")
@@ -210,6 +217,7 @@ elseif(ARCH STREQUAL "amd64")
 endif()
 
 add_executable(ucrtbase_apitest ${SOURCE} ${ucrtbase_apitest_asm})
+target_sources(ucrtbase_apitest PRIVATE _mbctokata_l.c)
 set_module_type(ucrtbase_apitest win32cui)
 target_compile_definitions(ucrtbase_apitest PRIVATE USE_WINE_TODOS TEST_UCRTBASE TEST_DLL_NAME="ucrtbase.dll")
 

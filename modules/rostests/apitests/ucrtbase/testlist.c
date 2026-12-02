@@ -3,6 +3,7 @@
 #define STANDALONE
 #include <wine/test.h>
 
+extern void func__ismbchira_l(void);
 extern void func_C99Math(void);
 extern void func_memset(void);
 extern void func_wcsupr_s(void);
@@ -22,8 +23,10 @@ extern void func__wsystem(void);
 extern void func__mbsnccnt_l(void);
 extern void func_wcsnlen(void);
 extern void func_wcspbrk(void);
+extern void func__dpcomp(void);
 extern void func_wcsspn(void);
 extern void func_wcscpy_s(void);
+extern void func_rounding_status(void);
 extern void func_wcstombs(void);
 extern void func_acos(void);
 extern void func_bsearch_s(void);
@@ -85,6 +88,7 @@ extern void func_pow_special(void);
 extern void func__wcsxfrm_l(void);
 extern void func_mkgmtime64(void);
 extern void func_log2_special_values(void);
+extern void func__mbctokata_l(void);
 extern void func_ldexp(void);
 extern void func__wcsnicoll_l(void);
 extern void func_gmtime32(void);
@@ -111,6 +115,7 @@ extern void func_modf(void);
 extern void func_strrchr(void);
 extern void func_wcstol_status(void);
 extern void func_lround_boundary(void);
+extern void func__ismbbpunct_l(void);
 extern void func_mbrtoc32split(void);
 extern void func_round(void);
 extern void func_memcmp(void);
@@ -147,6 +152,7 @@ extern void func_sqrt(void);
 extern void func__mbtowc_l(void);
 extern void func_asctime_s(void);
 extern void func_strtof_hex(void);
+extern void func__ismbbalnum_l(void);
 extern void func_wcstoull_range(void);
 extern void func_wcsrchr(void);
 extern void func_fdim(void);
@@ -185,8 +191,10 @@ extern void func_asinh_range(void);
 extern void func__ismbbgraph_l(void);
 extern void func_wcsicmp(void);
 extern void func_nextafter(void);
+extern void func_strerror_s(void);
 extern void func_atan2_quadrants(void);
 extern void func_strtok_s(void);
+extern void func__mbctohira_l(void);
 extern void func_wcschr(void);
 
 
@@ -196,6 +204,7 @@ extern void func_unexpected_handler(void);
 
 const struct test winetest_testlist[] =
 {
+    { "_ismbchira_l", func__ismbchira_l },
     { "C99Math", func_C99Math },
     { "memset", func_memset },
     { "wcsupr_s", func_wcsupr_s },
@@ -215,8 +224,10 @@ const struct test winetest_testlist[] =
     { "_mbsnccnt_l", func__mbsnccnt_l },
     { "wcsnlen", func_wcsnlen },
     { "wcspbrk", func_wcspbrk },
+    { "_dpcomp", func__dpcomp },
     { "wcsspn", func_wcsspn },
     { "wcscpy_s", func_wcscpy_s },
+    { "rounding_status", func_rounding_status },
     { "wcstombs", func_wcstombs },
     { "acos", func_acos },
     { "bsearch_s", func_bsearch_s },
@@ -278,6 +289,7 @@ const struct test winetest_testlist[] =
     { "_wcsxfrm_l", func__wcsxfrm_l },
     { "mkgmtime64", func_mkgmtime64 },
     { "log2_special_values", func_log2_special_values },
+    { "_mbctokata_l", func__mbctokata_l },
     { "ldexp", func_ldexp },
     { "_wcsnicoll_l", func__wcsnicoll_l },
     { "gmtime32", func_gmtime32 },
@@ -304,6 +316,7 @@ const struct test winetest_testlist[] =
     { "strrchr", func_strrchr },
     { "wcstol_status", func_wcstol_status },
     { "lround_boundary", func_lround_boundary },
+    { "_ismbbpunct_l", func__ismbbpunct_l },
     { "mbrtoc32split", func_mbrtoc32split },
     { "round", func_round },
     { "memcmp", func_memcmp },
@@ -340,6 +353,7 @@ const struct test winetest_testlist[] =
     { "_mbtowc_l", func__mbtowc_l },
     { "asctime_s", func_asctime_s },
     { "strtof_hex", func_strtof_hex },
+    { "_ismbbalnum_l", func__ismbbalnum_l },
     { "wcstoull_range", func_wcstoull_range },
     { "wcsrchr", func_wcsrchr },
     { "fdim", func_fdim },
@@ -378,8 +392,10 @@ const struct test winetest_testlist[] =
     { "_ismbbgraph_l", func__ismbbgraph_l },
     { "wcsicmp", func_wcsicmp },
     { "nextafter", func_nextafter },
+    { "strerror_s", func_strerror_s },
     { "atan2_quadrants", func_atan2_quadrants },
     { "strtok_s", func_strtok_s },
+    { "_mbctohira_l", func__mbctohira_l },
     { "wcschr", func_wcschr },
 
     { "makepath_s", func_makepath_s },
