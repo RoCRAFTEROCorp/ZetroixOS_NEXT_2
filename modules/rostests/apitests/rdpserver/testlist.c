@@ -13,6 +13,7 @@ extern void func_Experience(void);
 extern void func_FrameMove(void);
 extern void func_GfxBatch(void);
 extern void func_GfxCaps(void);
+extern void func_GfxSolidFill(void);
 extern void func_GfxStartup(void);
 extern void func_OpenH264(void);
 extern void func_NativeNla(void);
@@ -26,6 +27,9 @@ extern void func_EarlyAuthorization(void);
 extern void func_SameUser(void);
 extern void func_SessionStart(void);
 extern void func_SameUserEarly(void);
+extern void func_SessionBusy(void);
+extern void func_SessionBusyNo(void);
+extern void func_SessionBusyYes(void);
 extern void func_SessionControl(void);
 extern void func_ServiceStop(void);
 extern void func_TileKey(void);
@@ -46,6 +50,7 @@ const struct test winetest_testlist[] =
     { "FrameMove", func_FrameMove },
     { "GfxBatch", func_GfxBatch },
     { "GfxCaps", func_GfxCaps },
+    { "GfxSolidFill", func_GfxSolidFill },
     { "GfxStartup", func_GfxStartup },
     { "OpenH264", func_OpenH264 },
     { "NativeNla", func_NativeNla },
@@ -59,6 +64,9 @@ const struct test winetest_testlist[] =
     { "SameUser", func_SameUser },
     { "SessionStart", func_SessionStart },
     { "SameUserEarly", func_SameUserEarly },
+    { "SessionBusy", func_SessionBusy },
+    { "SessionBusyNo", func_SessionBusyNo },
+    { "SessionBusyYes", func_SessionBusyYes },
     { "SessionControl", func_SessionControl },
     { "ServiceStop", func_ServiceStop },
     { "TileKey", func_TileKey },
