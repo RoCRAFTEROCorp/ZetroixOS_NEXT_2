@@ -415,6 +415,7 @@ KMT_TESTFUNC Test_KeTimer;
 KMT_TESTFUNC Test_KeWaitMultiple;
 KMT_TESTFUNC Test_KernelType;
 KMT_TESTFUNC Test_MmAllocateContiguousNode;
+KMT_TESTFUNC Test_MmContiguousAfterBurst;
 KMT_TESTFUNC Test_MmContiguousCacheTypes;
 KMT_TESTFUNC Test_MmMdl;
 KMT_TESTFUNC Test_MmMdlDispatch;
@@ -462,9 +463,17 @@ KMT_TESTFUNC Test_PoSleepInformation;
 KMT_TESTFUNC Test_PoPepVersions;
 KMT_TESTFUNC Test_PoBatteryState;
 KMT_TESTFUNC Test_PoFxState;
+KMT_TESTFUNC Test_PoRequestPowerIrpIrql;
 KMT_TESTFUNC Test_PoPowerLimit;
 KMT_TESTFUNC Test_TmTransactions;
 KMT_TESTFUNC Test_PoPowerSettings;
+KMT_TESTFUNC Test_PoThermalZone;
+KMT_TESTFUNC Test_PoThermalZonePolicy;
+KMT_TESTFUNC Test_PoThermalZoneHot;
+KMT_TESTFUNC Test_PoThermalZoneCritical;
+KMT_TESTFUNC Test_PoThermalZonePassive;
+KMT_TESTFUNC Test_PoEffectivePowerMode;
+KMT_TESTFUNC Test_PoEnergySaver;
 KMT_TESTFUNC Test_PoLockConsoleOnWake;
 KMT_TESTFUNC Test_PoPpmProcessor;
 KMT_TESTFUNC Test_PoKernelPowerRequest;
@@ -515,6 +524,7 @@ KMT_TESTFUNC Test_IoPciEnumeration;
 KMT_TESTFUNC Test_IoPciBridgeWindow;
 KMT_TESTFUNC Test_IoPciRom;
 KMT_TESTFUNC Test_IoStackLimits;
+KMT_TESTFUNC Test_IoTargetChangeAsync;
 KMT_TESTFUNC Test_IoVpb;
 KMT_TESTFUNC Test_IoWdmVersion;
 KMT_TESTFUNC Test_SmcLib;
@@ -705,6 +715,7 @@ const KMT_TEST TestList[] =
     { "IoWmiAcpi",                          Test_IoWmiAcpi },
     { "ZwWriteFileAppend",                  Test_ZwWriteFileAppend },
     { "-IoCustomTargetEventReport",         Test_IoCustomTargetEventReport },
+    { "IoTargetChangeAsync",                Test_IoTargetChangeAsync },
     { "IoDeviceInterface",                  Test_IoDeviceInterface },
     { "IoDeviceTextProperties",             Test_IoDeviceTextProperties },
     { "IoDeviceSecurity",                   Test_IoDeviceSecurity },
@@ -903,6 +914,7 @@ const KMT_TEST TestList[] =
     { "KeWaitMultiple",                     Test_KeWaitMultiple },
     { "KernelType",                         Test_KernelType },
     { "MmAllocateContiguousNode",           Test_MmAllocateContiguousNode },
+    { "MmContiguousAfterBurst",             Test_MmContiguousAfterBurst },
     { "MmContiguousCacheTypes",             Test_MmContiguousCacheTypes },
     { "MmMdl",                              Test_MmMdl },
     { "MmMdlDispatch",                      Test_MmMdlDispatch },
@@ -962,9 +974,17 @@ const KMT_TEST TestList[] =
     { "PoPepVersions",                      Test_PoPepVersions },
     { "PoBatteryState",                     Test_PoBatteryState },
     { "PoFxState",                          Test_PoFxState },
+    { "PoRequestPowerIrpIrql",              Test_PoRequestPowerIrpIrql },
     { "PoPowerLimit",                       Test_PoPowerLimit },
     { "TmTransactions",                     Test_TmTransactions },
     { "PoPowerSettings",                    Test_PoPowerSettings },
+    { "PoThermalZone",                      Test_PoThermalZone },
+    { "PoThermalZonePolicy",                Test_PoThermalZonePolicy },
+    { "PoThermalZoneHot",                   Test_PoThermalZoneHot },
+    { "PoThermalZoneCritical",              Test_PoThermalZoneCritical },
+    { "PoThermalZonePassive",               Test_PoThermalZonePassive },
+    { "PoEffectivePowerMode",               Test_PoEffectivePowerMode },
+    { "PoEnergySaver",                      Test_PoEnergySaver },
     { "PoLockConsoleOnWake",                Test_PoLockConsoleOnWake },
     { "PoPpmProcessor",                     Test_PoPpmProcessor },
     { "PoKernelPowerRequest",               Test_PoKernelPowerRequest },

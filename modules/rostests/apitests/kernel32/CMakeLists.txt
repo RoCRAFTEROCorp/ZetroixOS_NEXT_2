@@ -62,6 +62,9 @@ list(APPEND SOURCE
     ConsoleReadSharedInput.c
     ConsoleVirtualTerminal.c
     CopyContext.c
+    CopyFile.c
+    ZeroFillExtend.c
+    OplockCreate.c
     CopyFileProgress.c
     CpuSetsApi.c
     CreateAfterMissingName.c
@@ -69,8 +72,12 @@ list(APPEND SOURCE
     CreateDirectoryRoot.c
     CreateFileDirectory.c
     CreateProcess.c
+    FatFileSecurity.c
+    BatchShellPath.c
+    JobCloseAssign.c
     ProcessImageRename.c
     PipeRelisten.c
+    PipeZeroLengthRead.c
     DefaultActCtx.c
     DeleteFileCase.c
     DeleteFileOpenHandle.c
