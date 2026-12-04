@@ -130,6 +130,7 @@ list(APPEND SOURCE
     GetSystemWow64Directory.c
     GetTempFileName.c
     GetTempPath2.c
+    GetThreadSelectorEntry.c
     GetThreadTimes.c
     GetUILanguageInfo.c
     GetVolumeInformation.c
@@ -174,6 +175,7 @@ list(APPEND SOURCE
     TzSpecificLocalTimeEx.c
     TimeZoneKeepsTime.c
     StdHandleInheritance.c
+    StdHandleStartupFlags.c
     StreamRename.c
     StrippedImageLayout.c
     PosixRename.c
@@ -269,6 +271,7 @@ list(APPEND SOURCE
     WaitFileHandle.c
     WaitForMultipleObjects.c
     WakeIdleProcessor.c
+    WorkItemException.c
     WerRegisterFile.c
     WerRegistration.c
     WerReporting.c
