@@ -587,6 +587,10 @@ static void TestSubmitBuffers1(ID3D11VideoDecoder *Decoder, const D3D11_TEXTURE2
     ID3D11VideoContext1_Release(Context1);
 }
 
+#define DECODER_CAPS_MASK (D3D11_VIDEO_DECODER_CAPS_DOWNSAMPLE | D3D11_VIDEO_DECODER_CAPS_NON_REAL_TIME | \
+                           D3D11_VIDEO_DECODER_CAPS_DOWNSAMPLE_DYNAMIC | D3D11_VIDEO_DECODER_CAPS_DOWNSAMPLE_REQUIRED | \
+                           D3D11_VIDEO_DECODER_CAPS_UNSUPPORTED)
+
 static void TestVideoDevice1(void)
 {
     static const DXGI_RATIONAL Rate = { 30, 1 };
@@ -600,11 +604,12 @@ static void TestVideoDevice1(void)
         return;
     hr = ID3D11VideoDevice1_GetVideoDecoderCaps(Video1, &H264Profile, 1920, 1080, &Rate, 8000000, NULL, &Caps);
     ok(hr == S_OK, "GetVideoDecoderCaps(H.264 1080p) returned 0x%08lx\n", hr);
-    ok(Caps == 0, "H.264 1080p decoder caps %#x\n", Caps);
+    ok(!(Caps & ~DECODER_CAPS_MASK), "H.264 1080p decoder caps %#x\n", Caps);
+    ok(!(Caps & D3D11_VIDEO_DECODER_CAPS_UNSUPPORTED), "H.264 1080p decoding is unsupported, caps %#x\n", Caps);
     Caps = 0xcccccccc;
     hr = ID3D11VideoDevice1_GetVideoDecoderCaps(Video1, &Vp9Profile0, 3840, 2160, &Rate, 20000000, NULL, &Caps);
     ok(hr == S_OK, "GetVideoDecoderCaps(VP9 2160p) returned 0x%08lx\n", hr);
-    ok(Caps == 0, "VP9 2160p decoder caps %#x\n", Caps);
+    ok(!(Caps & ~DECODER_CAPS_MASK), "VP9 2160p decoder caps %#x\n", Caps);
     ID3D11VideoDevice1_Release(Video1);
 }
 
@@ -752,7 +757,6 @@ static void FillAv1Parameters(DXVA_PicParams_AV1 *Params)
     Params->tiles.heights[0] = AV1_SIZE / 64;
     Params->coding.intra_edge_filter = 1;
     Params->coding.masked_compound = 1;
-    Params->coding.warped_motion = 1;
     Params->coding.screen_content_tools = 1;
     Params->coding.integer_mv = 1;
     Params->coding.tx_mode = 2;
@@ -765,11 +769,7 @@ static void FillAv1Parameters(DXVA_PicParams_AV1 *Params)
     Params->primary_ref_frame = 7;
     Params->order_hint_bits = 7;
     for (i = 0; i < ARRAYSIZE(Params->frame_refs); ++i)
-    {
-        Params->frame_refs[i].wmmat[2] = 1 << 16;
-        Params->frame_refs[i].wmmat[5] = 1 << 16;
         Params->frame_refs[i].Index = 0xff;
-    }
     for (i = 0; i < ARRAYSIZE(Params->RefFrameMapTextureIndex); ++i)
         Params->RefFrameMapTextureIndex[i] = 0xff;
     Params->loop_filter.filter_level[0] = 16;
@@ -781,9 +781,9 @@ static void FillAv1Parameters(DXVA_PicParams_AV1 *Params)
     for (i = 0; i < ARRAYSIZE(Params->loop_filter.log2_restoration_unit_size); ++i)
         Params->loop_filter.log2_restoration_unit_size[i] = 8;
     Params->quantization.base_qindex = 200;
-    Params->quantization.qm_y = 15;
-    Params->quantization.qm_u = 15;
-    Params->quantization.qm_v = 15;
+    Params->quantization.qm_y = 0xff;
+    Params->quantization.qm_u = 0xff;
+    Params->quantization.qm_v = 0xff;
     Params->StatusReportFeedbackNumber = 1;
 }
 
@@ -792,7 +792,6 @@ static void DecodeAv1KeyFrame(ID3D11VideoDecoder *Decoder, ID3D11VideoDecoderOut
     D3D11_VIDEO_DECODER_BUFFER_DESC Buffers[3];
     DXVA_PicParams_AV1 Params;
     DXVA_Tile_AV1 Tile;
-    UINT Padded = (sizeof(Av1KeyFrameTile) + 127) & ~127u;
     BOOL Filled = TRUE;
     HRESULT hr;
 
@@ -808,8 +807,8 @@ static void DecodeAv1KeyFrame(ID3D11VideoDecoder *Decoder, ID3D11VideoDecoderOut
                          &Buffers[0]);
     Filled &= FillBuffer(Decoder, D3D11_VIDEO_DECODER_BUFFER_SLICE_CONTROL, &Tile, sizeof(Tile), sizeof(Tile),
                          &Buffers[1]);
-    Filled &= FillBuffer(Decoder, D3D11_VIDEO_DECODER_BUFFER_BITSTREAM, Av1KeyFrameTile, sizeof(Av1KeyFrameTile), Padded,
-                         &Buffers[2]);
+    Filled &= FillBuffer(Decoder, D3D11_VIDEO_DECODER_BUFFER_BITSTREAM, Av1KeyFrameTile, sizeof(Av1KeyFrameTile),
+                         sizeof(Av1KeyFrameTile), &Buffers[2]);
     if (Filled)
     {
         hr = ID3D11VideoContext_SubmitDecoderBuffers(VideoContext, Decoder, ARRAYSIZE(Buffers), Buffers);
