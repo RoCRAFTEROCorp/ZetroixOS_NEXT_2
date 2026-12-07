@@ -33,6 +33,7 @@ list(APPEND SOURCE
     MessageWaitingIndicator.c
     TermsrvAppInstallMode.c
     ConsoleAlias.c
+    ConsoleAllocHandles.c
     ConsoleCharInput.c
     ApiSetCoreSynch.c
     ApplicationRecovery.c
@@ -201,6 +202,7 @@ list(APPEND SOURCE
     ProcessAffinityUpdateMode.c
     ProcessPreferredUILanguages.c
     PseudoConsoleCtrlC.c
+    PseudoConsoleNamedPipe.c
     PseudoConsoleVtInput.c
     PseudoConsoleVtOutput.c
     PssSnapshot.c
