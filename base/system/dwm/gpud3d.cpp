@@ -10,6 +10,7 @@
 #define PSAPI_VERSION 2
 #include <windows.h>
 #include <d3d11.h>
+#include <d3d11_4.h>
 #include <dxgi1_2.h>
 #include <d3dkmthk.h>
 #include <d3dcompiler.h>
@@ -192,7 +193,7 @@ struct Compositor
     RECT OutputRect;
     ExtraOutput Extras[DWM_MAX_GPU_OUTPUTS - 1];
     ULONG ExtraCount;
-    BOOL Registered, Active, FrameValid, WorkPending, Software, DirectBackBuffer;
+    BOOL Registered, Active, FrameValid, WorkPending, Software;
     LONG Width, Height;
     char Renderer[160];
     LUID AdapterLuid;
@@ -223,6 +224,10 @@ struct Compositor
     ID3D11BlendState *Blend, *PremultipliedBlend, *InvertBlend;
     ID3D11RasterizerState *Rasterizer;
     ID3D11Query *Completion, *ClientCopies;
+    ID3D11Fence *CompletionFence;
+    ID3D11DeviceContext4 *FenceContext;
+    HANDLE FenceEvent;
+    UINT64 FenceValue;
     /* ClientCopies fences the copies Begin makes of new client publications.
      * A copy made after that fence cannot be released early. */
     BOOL CopyingClients, ClientCopiesFenced, ClientCopiesUnfenced;
@@ -476,11 +481,87 @@ BOOL Draw(Texture &Target,
     return TRUE;
 }
 
+/* The completion interrupt sets the event: a frame waits for its GPU work, not for the next clock tick. */
+static BOOL
+WaitCompletionFence(DWM_GPU_WAIT_TIMING *Timing, BOOL *Complete)
+{
+    UINT64 Value = State.FenceValue + 1;
+    if (FAILED(State.FenceContext->Signal(State.CompletionFence, Value)))
+        return FALSE;
+    State.FenceValue = Value;
+    if (State.CompletionFence->GetCompletedValue() < Value &&
+        FAILED(State.CompletionFence->SetEventOnCompletion(Value, State.FenceEvent)))
+    {
+        return FALSE;
+    }
+    BOOL Reported = FALSE;
+    DWORD Start = GetTickCount();
+    while (State.CompletionFence->GetCompletedValue() < Value)
+    {
+        ULONGLONG Tick = Timing ? DptNow() : 0;
+        DWORD Wait = WaitForSingleObject(State.FenceEvent, 1000);
+        if (Timing)
+        {
+            ULONGLONG Elapsed = DptNow() - Tick;
+            Timing->Ticks[DWM_WAIT_SLEEP] += Elapsed;
+            Timing->MaxSleep = max(Timing->MaxSleep, Elapsed);
+            ++Timing->Sleeps;
+        }
+        HRESULT Removed = State.Device->GetDeviceRemovedReason();
+        if (FAILED(Removed))
+        {
+            State.WorkPending = FALSE;
+            *Complete = Result(Removed, "GPU read retirement");
+            return TRUE;
+        }
+        if (Wait != WAIT_OBJECT_0 && Wait != WAIT_TIMEOUT)
+            return FALSE;
+        if (!Reported && GetTickCount() - Start >= 5000)
+        {
+            OutputDebugStringA("DWM: retaining window publications until Direct3D GPU reads complete\n");
+            Reported = TRUE;
+        }
+    }
+    State.WorkPending = FALSE;
+    *Complete = TRUE;
+    return TRUE;
+}
+
+static void
+ReleaseCompletionFence(void)
+{
+    Release(State.FenceContext);
+    Release(State.CompletionFence);
+    if (State.FenceEvent != NULL)
+        CloseHandle(State.FenceEvent);
+    State.FenceEvent = NULL;
+    State.FenceValue = 0;
+}
+
+static void
+CreateCompletionFence(void)
+{
+    ID3D11Device5 *Device5 = NULL;
+    if (FAILED(State.Device->QueryInterface(IID_ID3D11Device5, (void **)&Device5)))
+        return;
+    HRESULT Status = Device5->CreateFence(0, D3D11_FENCE_FLAG_NONE, IID_ID3D11Fence, (void **)&State.CompletionFence);
+    Device5->Release();
+    if (SUCCEEDED(Status))
+        Status = State.Context->QueryInterface(IID_ID3D11DeviceContext4, (void **)&State.FenceContext);
+    if (SUCCEEDED(Status) && (State.FenceEvent = CreateEventW(NULL, FALSE, FALSE, NULL)) == NULL)
+        Status = HRESULT_FROM_WIN32(GetLastError());
+    if (FAILED(Status))
+        ReleaseCompletionFence();
+}
+
 BOOL FinishGpuReadsImpl(DWM_GPU_WAIT_TIMING *Timing)
 {
     if (!State.WorkPending)
         return TRUE;
 
+    BOOL FenceComplete;
+    if (State.CompletionFence != NULL && WaitCompletionFence(Timing, &FenceComplete))
+        return FenceComplete;
     ULONGLONG Tick = Timing ? DptNow() : 0;
     State.Context->End(State.Completion);
     if (Timing)
@@ -692,7 +773,7 @@ void ExpandRepair(RepairSet &Set)
             RECT Part = Set.Parts[Index];
             DwmGpuDamageExpandBlur(&Part, State.Width, State.Height, State.Scene.Windows, State.Scene.Count,
                 State.Scene.Space.OriginX, State.Scene.Space.OriginY, State.Scene.Space.BlurRadius,
-                State.Scene.Space.SuppressBlurPolicy, State.CachedCapture);
+                State.CachedCapture);
             if (!EqualRect(&Part, &Set.Parts[Index]))
             {
                 Set.Parts[Index] = Set.Parts[--Set.Count];
@@ -708,7 +789,7 @@ void ExpandRepair(RepairSet &Set)
         DwmGpuDamageUnion(&Bounds, &Set.Parts[Index]);
     DwmGpuDamageExpandBlur(&Bounds, State.Width, State.Height, State.Scene.Windows, State.Scene.Count,
         State.Scene.Space.OriginX, State.Scene.Space.OriginY, State.Scene.Space.BlurRadius,
-        State.Scene.Space.SuppressBlurPolicy, State.CachedCapture);
+        State.CachedCapture);
     Set.Parts[0] = Bounds;
     Set.Count = 1;
 }
@@ -801,8 +882,13 @@ BOOL CreateShaders()
     if (!Result(State.Device->CreateRasterizerState(&Rasterizer, &State.Rasterizer), "CreateRasterizerState"))
         return FALSE;
     D3D11_QUERY_DESC Query = {D3D11_QUERY_EVENT, 0};
-    return Result(State.Device->CreateQuery(&Query, &State.Completion), "CreateQuery") &&
-           Result(State.Device->CreateQuery(&Query, &State.ClientCopies), "CreateQuery client copies");
+    if (!Result(State.Device->CreateQuery(&Query, &State.Completion), "CreateQuery") ||
+        !Result(State.Device->CreateQuery(&Query, &State.ClientCopies), "CreateQuery client copies"))
+    {
+        return FALSE;
+    }
+    CreateCompletionFence();
+    return TRUE;
 }
 
 BOOL HasNativeDriver(const LUID &Luid)
@@ -975,7 +1061,8 @@ BOOL CreateDevice(IDXGIAdapter1 **Selected)
         return FALSE;
     const HMONITOR Monitor = MonitorFromWindow(State.Window, MONITOR_DEFAULTTOPRIMARY);
     BOOL Success = FALSE;
-    for (ULONG Pass = 0; Pass < 3 && !Success; ++Pass)
+    BOOL SkippedOwner = FALSE;
+    for (ULONG Pass = 0; Pass < 4 && !Success; ++Pass)
     {
         for (ULONG Index = 0; !Success; ++Index)
         {
@@ -991,9 +1078,13 @@ BOOL CreateDevice(IDXGIAdapter1 **Selected)
             BOOL OwnsOutput = FALSE;
             if (SUCCEEDED(Status) && Desc.VendorId != 0 &&
                 (Pass < 2 ? !IsSoftware : IsSoftware) &&
+                (Pass != 3 || SkippedOwner) &&
                 HasNativeDriver(Desc.AdapterLuid))
             {
-                for (ULONG OutputIndex = 0; ; ++OutputIndex)
+                /* A software adapter composes for an output listed under a skipped adapter. */
+                if (Pass == 3)
+                    OwnsOutput = TRUE;
+                for (ULONG OutputIndex = 0; !OwnsOutput; ++OutputIndex)
                 {
                     IDXGIOutput *Output = NULL;
                     if (Adapter->EnumOutputs(OutputIndex, &Output) != S_OK)
@@ -1005,6 +1096,12 @@ BOOL CreateDevice(IDXGIAdapter1 **Selected)
                     Release(Output);
                     if (OwnsOutput)
                         break;
+                }
+                /* FIXME: an adapter with dedicated memory needs a GPU copy into a CPU-visible surface to scan out on another adapter; the frame is composed in software instead */
+                if (OwnsOutput && Pass == 1 && Desc.DedicatedVideoMemory != 0)
+                {
+                    OwnsOutput = FALSE;
+                    SkippedOwner = TRUE;
                 }
             }
             if (OwnsOutput)
@@ -1069,22 +1166,8 @@ BOOL BindOutput()
     Release(State.BackBuffer);
     Release(State.Mirror);
     State.Canvas.Reset();
-    State.DirectBackBuffer = FALSE;
     if (!Result(State.SwapChain->GetBuffer(0, IID_ID3D11Texture2D, (void **)&State.BackBuffer), "GetBuffer"))
         return FALSE;
-    if (State.Software && !DwmBackdropForceSoftwareBlur() && State.ExtraCount == 0 &&
-        State.OutputRect.left == 0 && State.OutputRect.top == 0 &&
-        State.OutputRect.right == State.Width && State.OutputRect.bottom == State.Height &&
-        SUCCEEDED(State.Device->CreateRenderTargetView(State.BackBuffer, NULL, &State.Canvas.Target)))
-    {
-        State.BackBuffer->AddRef();
-        State.Canvas.Resource = State.BackBuffer;
-        State.Canvas.Width = State.Width;
-        State.Canvas.Height = State.Height;
-        State.Canvas.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-        State.DirectBackBuffer = TRUE;
-        return TRUE;
-    }
     return CreateTexture(State.Canvas, State.Width, State.Height, TRUE);
 }
 
@@ -2123,6 +2206,10 @@ struct PersistentDeviceState
     ID3D11BlendState *Blend, *PremultipliedBlend, *InvertBlend;
     ID3D11RasterizerState *Rasterizer;
     ID3D11Query *Completion, *ClientCopies;
+    ID3D11Fence *CompletionFence;
+    ID3D11DeviceContext4 *FenceContext;
+    HANDLE FenceEvent;
+    UINT64 FenceValue;
     Texture EmptyTexture;
     BOOL Software;
 };
@@ -2155,6 +2242,10 @@ static void SavePersistentDevice(PersistentDeviceState &Out)
     Out.Rasterizer = State.Rasterizer;
     Out.Completion = State.Completion;
     Out.ClientCopies = State.ClientCopies;
+    Out.CompletionFence = State.CompletionFence;
+    Out.FenceContext = State.FenceContext;
+    Out.FenceEvent = State.FenceEvent;
+    Out.FenceValue = State.FenceValue;
     Out.EmptyTexture = State.EmptyTexture;
     Out.Software = State.Software;
 }
@@ -2188,6 +2279,10 @@ static void RestorePersistentDevice(const PersistentDeviceState &In)
     State.Rasterizer = In.Rasterizer;
     State.Completion = In.Completion;
     State.ClientCopies = In.ClientCopies;
+    State.CompletionFence = In.CompletionFence;
+    State.FenceContext = In.FenceContext;
+    State.FenceEvent = In.FenceEvent;
+    State.FenceValue = In.FenceValue;
     State.EmptyTexture = In.EmptyTexture;
     State.Software = In.Software;
 }
@@ -2214,6 +2309,7 @@ DwmD3dShutdown(void)
     }
     ReleaseSessionResources();
     State.EmptyTexture.Reset();
+    ReleaseCompletionFence();
     Release(State.ClientCopies);
     Release(State.Completion);
     Release(State.Rasterizer);
@@ -2321,12 +2417,7 @@ DwmD3dScene(const DWM_WIN *Windows, ULONG Count, const RECTL *BlurRects,
         State.Scene.Valid = FALSE;
         return;
     }
-    RECT ZeroMargins = {};
-    BOOL SuppressBlur = State.Software && !DwmBackdropForceSoftwareBlur();
-    DWM_GPU_SCENE_SPACE Space = {OriginX, OriginY, State.Width, State.Height,
-                                 SuppressBlur ? 0 : BlurRadius,
-                                 State.Software ? ZeroMargins : *ShadowMargins,
-                                 SuppressBlur};
+    DWM_GPU_SCENE_SPACE Space = {OriginX, OriginY, State.Width, State.Height, BlurRadius, *ShadowMargins};
     DwmGpuCacheScene(&State.Scene, Windows, Count, BlurRects, BlurRectCount, &Space, RefreshBackdrop, State.LowerUnchanged);
     State.SceneCurrent = TRUE;
     PruneClientSources(Windows, Count);
@@ -2552,8 +2643,7 @@ PinCachedCaptures(void)
         ULONG Radius = 0;
         if (Window->BackdropType != DWM_BACKDROP_TRANSIENT ||
             (Window->BlurFlags & DWM_BLUR_ENABLE) ||
-            !DwmBackdropNeedsLowerSceneCapture(Window, State.Software,
-                                               State.Scene.Space.BlurRadius, &Radius) ||
+            !DwmBackdropPlanNeedsLowerSceneCapture(Window, State.Scene.Space.BlurRadius, &Radius) ||
             (Window->BackdropRegion == DWM_BACKDROP_REGION_WINDOW &&
              Window->DxGlobalShare != 0 && Window->DxUpdateId != 0) ||
             !State.LowerUnchanged[Index] || Window->AnimFlags != 0 ||
@@ -2643,12 +2733,6 @@ DwmD3dBegin(ULONG BackdropColor, const BYTE *BackdropPixels, BOOL RefreshBackdro
 {
     if (!State.Active || !FinishGpuReads())
         return FALSE;
-    if (State.Software && DwmBackdropForceSoftwareBlur() && State.DirectBackBuffer)
-    {
-        if (!BindOutput())
-            return FALSE;
-        State.FrameValid = FALSE;
-    }
     /* Each draw retains its constants until the frame's GPU reads retire. */
     State.NextConstants = State.ConstantsHead;
     ++State.Frame;
@@ -2678,8 +2762,7 @@ DwmD3dBegin(ULONG BackdropColor, const BYTE *BackdropPixels, BOOL RefreshBackdro
     }
     SelectOverlays();
     RECT Full = {0, 0, State.Width, State.Height}, Part;
-    BOOL Incremental = State.FrameValid && !RefreshBackdrop && Damage != NULL &&
-                       (!State.DirectBackBuffer || State.PresentedBuffers >= 2);
+    BOOL Incremental = State.FrameValid && !RefreshBackdrop && Damage != NULL;
     State.Repair.Count = 0;
     if (Incremental)
     {
@@ -2719,11 +2802,6 @@ DwmD3dBegin(ULONG BackdropColor, const BYTE *BackdropPixels, BOOL RefreshBackdro
     PinCachedCaptures();
     ExpandRepair(State.Repair);
     State.Clip = State.Repair;
-    if (State.DirectBackBuffer && Incremental)
-    {
-        for (ULONG Index = 0; Index < State.PreviousRepair.Count; ++Index)
-            AddRepair(State.Clip, State.PreviousRepair.Parts[Index]);
-    }
     SetRectEmpty(&State.Draw);
     for (ULONG Index = 0; Index < State.Clip.Count; ++Index)
         DwmGpuDamageUnion(&State.Draw, &State.Clip.Parts[Index]);
@@ -2858,14 +2936,8 @@ OpenDCompSurface(const DWM_VISUAL_SURFACE_DESC *Desc)
         const BYTE *Pixels = DwmDxGetSurfacePixels(&Synthetic, &Pitch);
         if (Pixels == NULL || Pitch < Desc->Width * sizeof(ULONG))
             return NULL;
-        DXGI_FORMAT TargetFmt = Desc->Format == DWM_DX_FORMAT_R16G16B16A16_FLOAT ?
-                                DXGI_FORMAT_B8G8R8A8_UNORM : (DXGI_FORMAT)Desc->Format;
-        if (TargetFmt != DXGI_FORMAT_B8G8R8A8_UNORM &&
-            TargetFmt != DXGI_FORMAT_R8G8B8A8_UNORM &&
-            TargetFmt != DXGI_FORMAT_R10G10B10A2_UNORM)
-        {
-            TargetFmt = DXGI_FORMAT_B8G8R8A8_UNORM;
-        }
+        /* The readback converts every client format to BGRA8. */
+        DXGI_FORMAT TargetFmt = DXGI_FORMAT_B8G8R8A8_UNORM;
         if (!Slot->Used || !Slot->Foreign || Slot->Retained || Slot->Resource == NULL || Slot->View == NULL ||
             Slot->Width != (LONG)Desc->Width || Slot->Height != (LONG)Desc->Height ||
             Slot->Format != TargetFmt)
@@ -3162,7 +3234,7 @@ DwmD3dVisualDrawSurface(const DWM_VISUAL_SURFACE_DESC *SurfaceDesc,
     Data.SourceSize[0] = (FLOAT)SurfaceDesc->Width;
     Data.SourceSize[1] = (FLOAT)SurfaceDesc->Height;
     Data.SourceSize[2] = Opacity;
-    Data.SourceScale[2] = SurfaceDesc->Format == DWM_DX_FORMAT_R16G16B16A16_FLOAT ? 1.0f : 0.0f;
+    Data.SourceScale[2] = SurfaceDesc->Format == DWM_DX_FORMAT_R16G16B16A16_FLOAT && !GpuSurf->Foreign ? 1.0f : 0.0f;
     Data.Flags[0] = 0.0f;
     Data.Flags[3] = NearestFilter ? 1.0f : 0.0f;
     if (Premultiplied)
@@ -3208,7 +3280,7 @@ DwmD3dVisualDrawBackdrop(const FLOAT WorldMatrix[16],
     BlurTarget *Blur = NULL;
     RECT Capture = {};
     ULONG Radius = BlurRadius > 0.0f ? min((ULONG)ceilf(BlurRadius), 64u) : 0u;
-    if ((!State.Software || DwmBackdropForceSoftwareBlur()) && State.LayerDepth == 0 && Radius > 0)
+    if (State.LayerDepth == 0 && Radius > 0)
     {
         if (DwmGpuDamageBounds(&Capture, State.Width, State.Height,
                                (LONGLONG)ScissorClip->left - Radius,
@@ -3288,7 +3360,7 @@ DwmD3dVisualEndLayer(const RECT *Bounds,
     FLOAT SourceScaleX = (FLOAT)Width / Layer.Scratch.Width;
     FLOAT SourceScaleY = (FLOAT)Height / Layer.Scratch.Height;
 
-    ULONG Radius = (!State.Software && BlurRadius > 0.0f) ? min((ULONG)ceilf(BlurRadius), 64u) : 0u;
+    ULONG Radius = BlurRadius > 0.0f ? min((ULONG)ceilf(BlurRadius), 64u) : 0u;
     if (Radius > 0)
     {
         BlurTarget *ScratchBlur = &State.Blurs[ARRAYSIZE(State.Blurs) - 1];
@@ -3396,12 +3468,6 @@ DwmGpuInternalIsActive(void)
     return State.Active;
 }
 
-BOOL
-DwmGpuInternalIsSoftware(void)
-{
-    return State.Software;
-}
-
 LONG
 DwmGpuInternalCanvasWidth(void)
 {
@@ -3506,8 +3572,6 @@ DwmD3dBlurRect(const RECT *Rect, ULONG Radius)
 {
     if (!State.Active || Rect == NULL || Radius > 64)
         return FALSE;
-    if (State.Software && !DwmBackdropForceSoftwareBlur())
-        return TRUE;
     if (State.Canvas.View == NULL)
         return TRUE;
     RECT Capture;
@@ -3557,7 +3621,7 @@ DwmD3dShadow(const RECT *Bounds, LONGLONG X, LONGLONG Y, LONG Width, LONG Height
 {
     if (!State.Active || Bounds == NULL || Width <= 0 || Height <= 0 || WideExtent <= 0)
         return FALSE;
-    if (State.Software || WindowAlpha == 0 || !DrawIntersects(*Bounds))
+    if (WindowAlpha == 0 || !DrawIntersects(*Bounds))
         return TRUE;
     Constants Data = {};
     SetRectangle(Data, Bounds->left, Bounds->top, Bounds->right, Bounds->bottom);
@@ -3805,8 +3869,7 @@ DwmD3dEnd(void)
     if (!State.Active)
         return DWM_GPU_FAILED;
     UnbindTextures();
-    if (!State.DirectBackBuffer)
-        CopyOutput(State.BackBuffer, State.OutputRect, State.PresentedBuffers);
+    CopyOutput(State.BackBuffer, State.OutputRect, State.PresentedBuffers);
     for (ULONG Index = 0; Index < State.ExtraCount; ++Index)
         CopyOutput(State.Extras[Index].BackBuffer, State.Extras[Index].Rect, State.Extras[Index].PresentedBuffers);
     State.WorkPending = TRUE;

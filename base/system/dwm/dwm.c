@@ -133,6 +133,13 @@ DwmApplyResizeBorders(PDWM_WIN Window, PRECTL BlurRects, ULONG BlurRectTotal)
     if (Left < 0 || Right < 0 || Bottom < 0 || (Left == 0 && Right == 0 && Bottom == 0) ||
         Window->cx <= Left + Right || Window->cy <= Bottom)
         return;
+    if (Window->ChromeFlags & DWM_CHROME_KEEP_RESIZE_BORDERS)
+    {
+        Window->ResizeBorderLeft = Left;
+        Window->ResizeBorderRight = Right;
+        Window->ResizeBorderBottom = Bottom;
+        return;
+    }
     if (Window->AnimFlags != 0)
     {
         LONG AnimLeft = (LONG)((LONGLONG)Left * Window->AnimCx / Window->cx);
@@ -762,6 +769,29 @@ static BOOL g_composeDetached;
 
 #define DWM_OCCLUDED_FRAME_MS 16
 
+/* Whether a client published a Direct3D frame since the last call; such a client waits for its buffer. */
+static BOOL
+DwmHasNewDxFrame(const DWM_WIN *Windows, ULONG Count)
+{
+    static ULONGLONG LastUpdate[DWM_MAX_WINDOWS];
+    BOOL NewFrame = FALSE;
+    ULONG Index;
+
+    for (Index = 0; Index < Count; ++Index)
+    {
+        ULONG Slot = Windows[Index].SurfaceId % DWM_MAX_WINDOWS;
+
+        if (Windows[Index].DxGlobalShare == 0 || Windows[Index].DxUpdateId == 0 ||
+            Windows[Index].DxUpdateId == LastUpdate[Slot])
+        {
+            continue;
+        }
+        LastUpdate[Slot] = Windows[Index].DxUpdateId;
+        NewFrame = TRUE;
+    }
+    return NewFrame;
+}
+
 static void
 DwmComposeLoop(HANDLE hStopEvent)
 {
@@ -900,7 +930,6 @@ DwmComposeLoop(HANDLE hStopEvent)
         DwmSettingsUpdateRemote(&Settings);
         if (Settings.Changed)
         {
-            DwmBackdropReloadSettings();
             forceFull = TRUE;
             Settings.Changed = FALSE;
         }
@@ -1118,12 +1147,24 @@ DwmComposeLoop(HANDLE hStopEvent)
         screenRead = hdr->ScreenReadRequest;
         if (occludedService)
         {
+            BOOL newDxFrame = DwmHasNewDxFrame(wins, hdr->Count);
             DWORD sinceCompose = GetTickCount() - occludedComposeLast;
 
-            /* An occluded output still consumes frames and completes commits, at most once per refresh period. */
+            /* An occluded output composes readers and commits at once and other updates once per refresh period; the fetch has already consumed a Direct3D frame. */
             forceFull = TRUE;
-            if (screenRead == 0 && sinceCompose < DWM_OCCLUDED_FRAME_MS)
-                Sleep(DWM_OCCLUDED_FRAME_MS - sinceCompose);
+            if (screenRead == 0 && (screenMirrorNeeded == 0 || screenMirrorPrimed) &&
+                !dcompChanged && !hdr->DCompPending)
+            {
+                if (newDxFrame)
+                {
+                    for (i = 0; i < hdr->Count; ++i)
+                        DwmDxAcknowledgeSurface(&wins[i]);
+                    NtUserCallOneParam(DWM_PRESENTED_OCCLUDED, DWM_ROUTINE_PRESENTED);
+                    continue;
+                }
+                if (sinceCompose < DWM_OCCLUDED_FRAME_MS)
+                    Sleep(DWM_OCCLUDED_FRAME_MS - sinceCompose);
+            }
             occludedComposeLast = GetTickCount();
         }
         if (hdr->Dirty == 0 && !hdr->DCompPending && !dcompChanged && !dcompAnimating &&
