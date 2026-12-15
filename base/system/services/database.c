@@ -214,7 +214,7 @@ ScmCreateNewControlPipe(
     SecurityAttributes.bInheritHandle = FALSE;
 
     pServiceImage->hControlPipe = CreateNamedPipeW(szControlPipeName,
-                                                   PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+                                                   PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                                    PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT,
                                                    100,
                                                    8000,
@@ -626,6 +626,52 @@ ScmLoadSystemProfile(VOID)
 
 
 static DWORD
+ScmAppendHostedServiceName(
+    _In_ PSERVICE pService,
+    _Inout_ PUNICODE_STRING ImagePath)
+{
+    static const WCHAR Svchost[] = L"\\svchost.exe";
+    static const WCHAR Option[] = L" -s ";
+    const SIZE_T SvchostLength = RTL_NUMBER_OF(Svchost) - 1;
+    UNICODE_STRING Hosted;
+    PCWSTR End;
+    SIZE_T Length;
+
+    ASSERT(ImagePath->Buffer != NULL);
+    ASSERT(pService->lpServiceName != NULL);
+
+    if (!(pService->Status.dwServiceType & SERVICE_WIN32_OWN_PROCESS))
+        return ERROR_SUCCESS;
+
+    End = wcschr(ImagePath->Buffer, L' ');
+    if (End == NULL)
+        End = ImagePath->Buffer + wcslen(ImagePath->Buffer);
+    if ((SIZE_T)(End - ImagePath->Buffer) < SvchostLength ||
+        _wcsnicmp(End - SvchostLength, Svchost, SvchostLength) != 0)
+        return ERROR_SUCCESS;
+
+    Length = ImagePath->Length + sizeof(Option) + wcslen(pService->lpServiceName) * sizeof(WCHAR);
+    if (Length > UNICODE_STRING_MAX_BYTES)
+        return ERROR_INVALID_DATA;
+
+    Hosted.Buffer = RtlAllocateHeap(RtlGetProcessHeap(), 0, Length);
+    if (Hosted.Buffer == NULL)
+        return ERROR_NOT_ENOUGH_MEMORY;
+    Hosted.Length = 0;
+    Hosted.MaximumLength = (USHORT)Length;
+    RtlAppendUnicodeStringToString(&Hosted, ImagePath);
+    RtlAppendUnicodeToString(&Hosted, Option);
+    RtlAppendUnicodeToString(&Hosted, pService->lpServiceName);
+    ASSERT(Hosted.Length + sizeof(WCHAR) == Length);
+    Hosted.Buffer[Hosted.Length / sizeof(WCHAR)] = UNICODE_NULL;
+
+    RtlFreeUnicodeString(ImagePath);
+    *ImagePath = Hosted;
+    return ERROR_SUCCESS;
+}
+
+
+static DWORD
 ScmCreateOrReferenceServiceImage(PSERVICE pService)
 {
     RTL_QUERY_REGISTRY_TABLE QueryTable[3];
@@ -663,6 +709,14 @@ ScmCreateOrReferenceServiceImage(PSERVICE pService)
     {
         DPRINT1("RtlQueryRegistryValues() failed (Status %lx)\n", Status);
         return RtlNtStatusToDosError(Status);
+    }
+
+    dwError = ScmAppendHostedServiceName(pService, &ImagePath);
+    if (dwError != ERROR_SUCCESS)
+    {
+        RtlFreeUnicodeString(&ObjectName);
+        RtlFreeUnicodeString(&ImagePath);
+        return dwError;
     }
 
     DPRINT("ImagePath: '%wZ'\n", &ImagePath);
@@ -1532,14 +1586,14 @@ CreateServiceListEntry(LPCWSTR lpServiceName,
     else
         ScmGenerateServiceTag(lpService);
 
-    if (lpService->Status.dwServiceType & SERVICE_WIN32)
+    if (lpService->Status.dwServiceType & (SERVICE_WIN32 | SERVICE_DRIVER))
     {
         dwError = ScmReadSecurityDescriptor(hServiceKey,
                                             &lpService->pSecurityDescriptor);
         if (dwError != ERROR_SUCCESS)
             goto done;
 
-        /* Assing the default security descriptor if the security descriptor cannot be read */
+        /* Assign a default descriptor when none was persisted */
         if (lpService->pSecurityDescriptor == NULL)
         {
             DPRINT("No security descriptor found! Assign default security descriptor\n");

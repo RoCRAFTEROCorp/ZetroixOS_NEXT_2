@@ -4,6 +4,7 @@
 
 extern void func_CommReadTimeout(void);
 extern void func_MapViewOfFile3(void);
+extern void func_OfferVirtualMemory(void);
 extern void func_TokenExports(void);
 extern void func_HeapGrowInPlace(void);
 extern void func_ExportForwarders(void);
@@ -49,10 +50,12 @@ extern void func_PrefetchVirtualMemory(void);
 extern void func_ProcessAddressSpaceIsolation(void);
 extern void func_ConsoleAlias(void);
 extern void func_ConsoleAllocHandles(void);
+extern void func_ConsoleAttachAccess(void);
 extern void func_ConsoleCharInput(void);
 extern void func_ConsoleCommandHistory(void);
 extern void func_ConsoleCP(void);
 extern void func_ConsoleFontInfo(void);
+extern void func_ConsoleHostStart(void);
 extern void func_ConsoleInputSignal(void);
 extern void func_ConsoleRepaintRate(void);
 extern void func_ConsoleRequestStress(void);
@@ -70,6 +73,7 @@ extern void func_CopyContext(void);
 extern void func_CopyFile(void);
 extern void func_ZeroFillExtend(void);
 extern void func_OplockCreate(void);
+extern void func_OplockFilter(void);
 extern void func_OplockLevel2Break(void);
 extern void func_CopyFileProgress(void);
 extern void func_CpuSetsApi(void);
@@ -78,6 +82,7 @@ extern void func_CreateDirectoryReparse(void);
 extern void func_CreateDirectoryRoot(void);
 extern void func_CreateFileDirectory(void);
 extern void func_CreateProcess(void);
+extern void func_CreateProcessProtection(void);
 extern void func_FatFileSecurity(void);
 extern void func_BatchShellPath(void);
 extern void func_JobCloseAssign(void);
@@ -162,6 +167,7 @@ extern void func_LockFileEx(void);
 extern void func_QuantumRoundRobin(void);
 extern void func_RegisterWaitPeriodic(void);
 extern void func_ProcessMitigationPolicy(void);
+extern void func_PriorityBoost(void);
 extern void func_ProcessWorkingSetSize(void);
 extern void func_RemoteThreadInit(void);
 extern void func_SandboxLaunch(void);
@@ -294,6 +300,7 @@ extern void func_WerCrashReport(void);
 extern void func_WerHangReport(void);
 extern void func_WerReport(void);
 extern void func_WideCharToMultiByte(void);
+extern void func_WorkingSetPressure(void);
 extern void func_WinSaferRestrictions(void);
 extern void func_Wow64GetThreadContext(void);
 extern void func_Wow64ChildProcess(void);
@@ -316,6 +323,7 @@ const struct test winetest_testlist[] =
     { "CommReadTimeout", func_CommReadTimeout },
     { "HeapGrowInPlace", func_HeapGrowInPlace },
     { "ExportForwarders", func_ExportForwarders },
+    { "OfferVirtualMemory", func_OfferVirtualMemory },
     { "PackageInfo", func_PackageInfo },
     { "GlobalMemoryStatusVirtual", func_GlobalMemoryStatusVirtual },
     { "ApiSetHosts", func_ApiSetHosts },
@@ -359,6 +367,7 @@ const struct test winetest_testlist[] =
     { "PrefetchVirtualMemory",       func_PrefetchVirtualMemory },
     { "ProcessAddressSpaceIsolation", func_ProcessAddressSpaceIsolation },
     { "ConsoleAllocHandles", func_ConsoleAllocHandles },
+    { "ConsoleAttachAccess", func_ConsoleAttachAccess },
     { "ConsoleAlias", func_ConsoleAlias },
     { "WriteProcessMemoryAccess", func_WriteProcessMemoryAccess },
     { "ConsoleCharInput",            func_ConsoleCharInput },
@@ -366,6 +375,7 @@ const struct test winetest_testlist[] =
     { "ConsoleCommandHistory",     func_ConsoleCommandHistory },
     { "ConsoleCP",                   func_ConsoleCP },
     { "ConsoleFontInfo",           func_ConsoleFontInfo },
+    { "ConsoleHostStart",          func_ConsoleHostStart },
     { "ConsoleInputSignal",          func_ConsoleInputSignal },
     { "ConsoleRepaintRate",          func_ConsoleRepaintRate },
     { "ConsoleRequestStress",        func_ConsoleRequestStress },
@@ -383,6 +393,7 @@ const struct test winetest_testlist[] =
     { "CopyFile",                func_CopyFile },
     { "ZeroFillExtend",          func_ZeroFillExtend },
     { "OplockCreate",            func_OplockCreate },
+    { "OplockFilter",            func_OplockFilter },
     { "OplockLevel2Break",            func_OplockLevel2Break },
     { "CopyFileProgress",            func_CopyFileProgress },
     { "CpuSetsApi",                  func_CpuSetsApi },
@@ -391,6 +402,7 @@ const struct test winetest_testlist[] =
     { "CreateDirectoryRoot",         func_CreateDirectoryRoot },
     { "CreateFileDirectory",         func_CreateFileDirectory },
     { "CreateProcess",               func_CreateProcess },
+    { "CreateProcessProtection",     func_CreateProcessProtection },
     { "FatFileSecurity",             func_FatFileSecurity },
     { "BatchShellPath",              func_BatchShellPath },
     { "JobCloseAssign",              func_JobCloseAssign },
@@ -480,6 +492,7 @@ const struct test winetest_testlist[] =
     { "QuantumRoundRobin",           func_QuantumRoundRobin },
     { "RegisterWaitPeriodic",        func_RegisterWaitPeriodic },
     { "ProcessMitigationPolicy",     func_ProcessMitigationPolicy },
+    { "PriorityBoost",               func_PriorityBoost },
     { "ProcessWorkingSetSize",       func_ProcessWorkingSetSize },
     { "RemoteThreadInit",            func_RemoteThreadInit },
     { "SandboxLaunch",               func_SandboxLaunch },
@@ -604,6 +617,7 @@ const struct test winetest_testlist[] =
     { "WerHangReport",               func_WerHangReport },
     { "WerReport",                   func_WerReport },
     { "WideCharToMultiByte",         func_WideCharToMultiByte },
+    { "WorkingSetPressure",          func_WorkingSetPressure },
     { "WinSaferRestrictions",        func_WinSaferRestrictions },
     { "Wow64ChildProcess",           func_Wow64ChildProcess },
     { "Wow64GetThreadContext",       func_Wow64GetThreadContext },

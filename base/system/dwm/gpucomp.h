@@ -8,6 +8,7 @@
 #pragma once
 
 #include <windows.h>
+#include "gpuretry.h"
 
 struct _DWM_WIN;
 
@@ -18,13 +19,6 @@ typedef enum _DWM_GPU_RESULT
     DWM_GPU_DEFERRED,
     DWM_GPU_RETRY
 } DWM_GPU_RESULT;
-
-typedef enum _DWM_GPU_INITIALIZE_RESULT
-{
-    DWM_GPU_INITIALIZE_FAILED,
-    DWM_GPU_INITIALIZE_READY,
-    DWM_GPU_INITIALIZE_PENDING
-} DWM_GPU_INITIALIZE_RESULT;
 
 BOOL DwmGpuComposePrepare(void);
 BOOL DwmGpuComposePreparing(void);
@@ -47,6 +41,9 @@ void DwmGpuComposeScene(const struct _DWM_WIN *Windows, ULONG Count,
 void DwmGpuComposePrepareWindow(const struct _DWM_WIN *Window, ULONG Index);
 void DwmGpuComposeBlurStats(ULONGLONG *Filtered, ULONGLONG *Reused);
 BOOL DwmGpuComposeNeedsSurfacePixels(const struct _DWM_WIN *Window);
+/* Moves the last drawn pictures of a closed window to KeptId, where a new window cannot replace them */
+BOOL DwmGpuComposeKeepClosedWindow(struct _DWM_WIN *Window, ULONG KeptId);
+BOOL DwmGpuComposeHasClosedWindow(const struct _DWM_WIN *Window);
 
 /*
  * Draws the window base and optional shared client content. Supply the raw
@@ -74,9 +71,11 @@ BOOL DwmGpuComposeWindowChrome(const struct _DWM_WIN *Window,
                                LONG OriginX, LONG OriginY);
 
 BOOL DwmGpuComposeShadow(const RECT *Bounds, LONGLONG X, LONGLONG Y,
-                          LONG Width, LONG Height, LONG Offset, LONG WideExtent,
-                          LONG Radius, BOOL Active, ULONG WideOpacity,
+                          LONG Width, LONG Height, FLOAT WideSigma, FLOAT TightSigma,
+                          LONG WideOffset, LONG TightOffset, LONG Radius, ULONG WideOpacity,
                           ULONG TightOpacity, ULONG WindowAlpha);
+
+BOOL DwmGpuComposeOutline(const struct _DWM_WIN *Window, LONG OriginX, LONG OriginY, ULONG Rgb);
 
 /* TRUE when the frame's copies of new client publications have completed on
  * the GPU, so they may be acknowledged before the frame is presented. */
