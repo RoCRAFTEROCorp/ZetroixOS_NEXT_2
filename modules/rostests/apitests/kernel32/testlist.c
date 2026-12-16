@@ -172,6 +172,8 @@ extern void func_ProcessWorkingSetSize(void);
 extern void func_RemoteThreadInit(void);
 extern void func_SandboxLaunch(void);
 extern void func_SecurityBaseApis(void);
+extern void func_SignaturePolicyCatalog(void);
+extern void func_SignaturePolicyNested(void);
 extern void func_SystemImageCatalog(void);
 extern void func_SystemTimeChangeTimers(void);
 extern void func_InvalidFatDateTime(void);
@@ -484,6 +486,8 @@ const struct test winetest_testlist[] =
     { "LoadLibraryExW",              func_LoadLibraryExW },
     { "LockFileClose",               func_LockFileClose },
     { "LockFileEx",                  func_LockFileEx },
+    { "SignaturePolicyCatalog",         func_SignaturePolicyCatalog },
+    { "SignaturePolicyNested",         func_SignaturePolicyNested },
     { "SystemImageCatalog",            func_SystemImageCatalog },
     { "SystemTimeChangeTimers",      func_SystemTimeChangeTimers },
     { "InvalidFatDateTime",           func_InvalidFatDateTime },

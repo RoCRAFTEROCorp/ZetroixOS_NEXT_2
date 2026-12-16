@@ -1113,22 +1113,16 @@ UserGetWindowBorders(PWND Wnd, DWORD Style, DWORD ExStyle, SIZE *Size, BOOL With
       Border += 2;
    if (Style & WS_CAPTION || ExStyle & WS_EX_DLGMODALFRAME)
       Border ++; /* The other border */
-   Size->cx = Size->cy = Border;
+   Size->cx = Border * UserGetWindowViewMetric(Wnd, SM_CXBORDER);
+   Size->cy = Border * UserGetWindowViewMetric(Wnd, SM_CYBORDER);
    if (((Style & WS_THICKFRAME) ||
         ((Style & WS_CAPTION) == WS_CAPTION && UserGetWindowViewMetric(Wnd, SM_CXPADDEDBORDER))) &&
        !(Style & WS_MINIMIZE)) /* The resize border */
    {
-      Size->cx += UserGetWindowViewMetric(Wnd, SM_CXFRAME) - UserGetWindowViewMetric(Wnd, SM_CXDLGFRAME);
-      Size->cy += UserGetWindowViewMetric(Wnd, SM_CYFRAME) - UserGetWindowViewMetric(Wnd, SM_CYDLGFRAME);
-   }
-   Size->cx *= UserGetWindowViewMetric(Wnd, SM_CXBORDER);
-   Size->cy *= UserGetWindowViewMetric(Wnd, SM_CYBORDER);
-   if (((Style & WS_THICKFRAME) ||
-        ((Style & WS_CAPTION) == WS_CAPTION && UserGetWindowViewMetric(Wnd, SM_CXPADDEDBORDER))) &&
-       !(Style & WS_MINIMIZE))
-   {
-      Size->cx += UserGetWindowViewMetric(Wnd, SM_CXPADDEDBORDER);
-      Size->cy += UserGetWindowViewMetric(Wnd, SM_CXPADDEDBORDER);
+      Size->cx += UserGetWindowViewMetric(Wnd, SM_CXFRAME) - UserGetWindowViewMetric(Wnd, SM_CXDLGFRAME) +
+                  UserGetWindowViewMetric(Wnd, SM_CXPADDEDBORDER);
+      Size->cy += UserGetWindowViewMetric(Wnd, SM_CYFRAME) - UserGetWindowViewMetric(Wnd, SM_CYDLGFRAME) +
+                  UserGetWindowViewMetric(Wnd, SM_CXPADDEDBORDER);
    }
    Size->cx = UserWindowViewToPhysical(Wnd, Size->cx);
    Size->cy = UserWindowViewToPhysical(Wnd, Size->cy);
@@ -1533,7 +1527,6 @@ typedef struct _WINPOS_ENTRY
    BOOL bRequest;
    BOOL bChained;
    BOOL bSilent;
-   BOOL bPointerInWindow;
    BOOL bDeferActivate;
    BOOL bNoActivate;
    BOOL bCompositedPureMove;
@@ -3149,7 +3142,6 @@ co_WinPosBatchChanged(PWINPOS_ENTRY Entry)
    UINT flags = Entry->Flags;
    WINDOWPOS WinPos = Entry->WinPos;
    RECTL NewWindowRect = Entry->NewWindowRect;
-   BOOL bPointerInWindow = Entry->bPointerInWindow;
 
    /* And last, send the WM_WINDOWPOSCHANGED message */
 
@@ -3202,8 +3194,7 @@ co_WinPosBatchChanged(PWINPOS_ENTRY Entry)
           IntImeWindowPosChanged();
    }
 
-   if (bPointerInWindow != IntPtInWindow(Window, gpsi->ptCursor.x, gpsi->ptCursor.y) ||
-       (bPointerInWindow && !(WinPos.flags & SWP_NOCLIENTMOVE)))
+   if ((WinPos.flags & SWP_AGG_STATUSFLAGS) != SWP_AGG_NOPOSCHANGE)
    {
       /* Generate mouse move message */
       MSG msg;
@@ -3211,7 +3202,7 @@ co_WinPosBatchChanged(PWINPOS_ENTRY Entry)
       msg.wParam = UserGetMouseButtonsState();
       msg.lParam = MAKELPARAM(gpsi->ptCursor.x, gpsi->ptCursor.y);
       msg.pt = gpsi->ptCursor;
-      co_MsqInsertMouseMessage(&msg, 0, 0, TRUE);
+      co_MsqInsertMouseMessage(&msg, 0, 0, FALSE);
    }
 
 }
@@ -3240,8 +3231,6 @@ co_WinPosBatchRun(PWINPOS_BATCH Batch)
          Entry->bActive = FALSE;
          continue;
       }
-
-      Entry->bPointerInWindow = IntPtInWindow(Entry->Window, gpsi->ptCursor.x, gpsi->ptCursor.y);
 
       if (Entry->bSilent)
          Entry->WinPos.flags |= SWP_NOSENDCHANGING;

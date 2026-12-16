@@ -19,6 +19,7 @@ list(APPEND SOURCE
     ChangeDisplaySettingsReset.c
     CaptionMetrics.c
     CharFuncs.c
+    ClassicHiDpi.c
     ClipCursor.c
     CompositorWindows.c
     CloseWindow.c
@@ -100,6 +101,7 @@ list(APPEND SOURCE
     GetKeyboardLayoutName.c
     GetKeyState.c
     MouseLLNoMotion.c
+    MouseMoveOnWindowChange.c
     GuiThreadConversion.c
     KeyboardTypeAhead.c
     GetMessageTime.c
