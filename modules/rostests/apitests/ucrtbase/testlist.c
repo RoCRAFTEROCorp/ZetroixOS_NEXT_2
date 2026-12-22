@@ -62,9 +62,11 @@ extern void func_startup_environment(void);
 extern void func_string_token(void);
 extern void func_wstring_token(void);
 extern void func_wstring_token_legacy(void);
+extern void func_atoi_boundary(void);
 extern void func_string_casecmp(void);
 extern void func_string_ncasecmp(void);
 extern void func_math_norm(void);
+extern void func_rand(void);
 extern void func_memset(void);
 extern void func_runtime_fma3(void);
 extern void func_fphelpers_classify(void);
@@ -135,6 +137,11 @@ extern void func_mbsconv_to_multibyte(void);
 extern void func_mbsconv_to_wide(void);
 extern void func_mbsconv_wctomb(void);
 extern void func_iswxdigit(void);
+extern void func__itoa(void);
+extern void func__ltoa(void);
+extern void func__ultoa(void);
+extern void func__i64toa(void);
+extern void func__ui64toa(void);
 extern void func_fmod_special(void);
 extern void func_float_legacy(void);
 extern void func__wctomb_l(void);
@@ -156,6 +163,8 @@ extern void func_bsearch_s(void);
 extern void func_lfind_s(void);
 extern void func_lsearch_s(void);
 extern void func_fpclassf_classify(void);
+extern void func_search_lfind(void);
+extern void func_search_lsearch(void);
 extern void func_wctype(void);
 extern void func_asin(void);
 extern void func__strncoll_l(void);
@@ -325,6 +334,7 @@ extern void func_strtof_hex(void);
 extern void func_strtod_boundary(void);
 extern void func_strtold_boundary(void);
 extern void func_wcstod_boundary(void);
+extern void func_scanf_boundary(void);
 extern void func__ismbbalnum_l(void);
 extern void func_wcstoull_range(void);
 extern void func_wcsrchr(void);
@@ -432,13 +442,15 @@ const struct test winetest_testlist[] =
     { "startup_command_line", func_startup_command_line },
     { "startup_argv_config", func_startup_argv_config },
     { "startup_environment", func_startup_environment },
-    { "lowio_create", func_lowio_create },
+{ "lowio_create", func_lowio_create },
     { "string_token", func_string_token },
     { "wstring_token", func_wstring_token },
     { "wstring_token_legacy", func_wstring_token_legacy },
+{ "atoi_boundary", func_atoi_boundary },
     { "string_casecmp", func_string_casecmp },
     { "string_ncasecmp", func_string_ncasecmp },
     { "math_norm", func_math_norm },
+    { "rand", func_rand },
     { "memset", func_memset },
     { "runtime_fma3", func_runtime_fma3 },
     { "fphelpers_classify", func_fphelpers_classify },
@@ -509,6 +521,11 @@ const struct test winetest_testlist[] =
     { "mbsconv_to_wide", func_mbsconv_to_wide },
     { "mbsconv_wctomb", func_mbsconv_wctomb },
     { "iswxdigit", func_iswxdigit },
+    { "_itoa", func__itoa },
+    { "_ltoa", func__ltoa },
+    { "_ultoa", func__ultoa },
+    { "_i64toa", func__i64toa },
+    { "_ui64toa", func__ui64toa },
     { "fmod_special", func_fmod_special },
     { "float_legacy", func_float_legacy },
     { "_wctomb_l", func__wctomb_l },
@@ -529,7 +546,9 @@ const struct test winetest_testlist[] =
     { "bsearch_s", func_bsearch_s },
     { "lfind_s", func_lfind_s },
     { "lsearch_s", func_lsearch_s },
-    { "fpclassf_classify", func_fpclassf_classify },
+{ "fpclassf_classify", func_fpclassf_classify },
+{ "search_lfind", func_search_lfind },
+    { "search_lsearch", func_search_lsearch },
     { "wctype", func_wctype },
     { "asin", func_asin },
     { "_strncoll_l", func__strncoll_l },
@@ -696,9 +715,10 @@ const struct test winetest_testlist[] =
     { "_mbtowc_l", func__mbtowc_l },
     { "asctime_s", func_asctime_s },
     { "strtof_hex", func_strtof_hex },
-    { "strtod_boundary", func_strtod_boundary },
+{ "strtod_boundary", func_strtod_boundary },
     { "strtold_boundary", func_strtold_boundary },
     { "wcstod_boundary", func_wcstod_boundary },
+{ "scanf_boundary", func_scanf_boundary },
     { "_ismbbalnum_l", func__ismbbalnum_l },
     { "wcstoull_range", func_wcstoull_range },
     { "wcsrchr", func_wcsrchr },
