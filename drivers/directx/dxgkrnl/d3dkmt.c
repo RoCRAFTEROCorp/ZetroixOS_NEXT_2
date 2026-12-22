@@ -6867,14 +6867,6 @@ DxgkpEscapeCaptured(
         goto Cleanup;
     }
 
-    if (pEscape->pPrivateDriverData == NULL ||
-        pEscape->PrivateDriverDataSize == 0)
-    {
-        Status = (pEscape->Type == D3DKMT_ESCAPE_DRIVERPRIVATE && DXGK_CB(Adapter, DxgkDdiEscape) == NULL) ?
-                 STATUS_NOT_SUPPORTED : STATUS_INVALID_PARAMETER;
-        goto Cleanup;
-    }
-
     if (pEscape->hDevice != 0)
     {
         EscDevice = DxgkLookupDeviceByHandle(pEscape->hDevice, &EscDeviceAdapter);
@@ -6889,6 +6881,14 @@ DxgkpEscapeCaptured(
             Status = STATUS_DEVICE_REMOVED;
             goto Cleanup;
         }
+    }
+
+    if (pEscape->pPrivateDriverData == NULL ||
+        pEscape->PrivateDriverDataSize == 0)
+    {
+        Status = (pEscape->Type == D3DKMT_ESCAPE_DRIVERPRIVATE && DXGK_CB(Adapter, DxgkDdiEscape) == NULL) ?
+                 STATUS_NOT_SUPPORTED : STATUS_INVALID_PARAMETER;
+        goto Cleanup;
     }
 
     if (pEscape->hContext != 0)
@@ -9910,7 +9910,7 @@ DxgkCreateSynchronizationObject2(
             MinimumLevel))
     {
         DxgkDereferenceDevice(Device);
-        return STATUS_NOT_SUPPORTED;
+        return pData->Info.Type == D3DDDI_PERIODIC_MONITORED_FENCE ? STATUS_INVALID_PARAMETER : STATUS_NOT_SUPPORTED;
     }
 
     if (pData->Info.Type == D3DDDI_PERIODIC_MONITORED_FENCE)
