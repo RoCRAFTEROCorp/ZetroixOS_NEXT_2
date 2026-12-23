@@ -1,11 +1,14 @@
 
 list(APPEND SOURCE
+    CounterData.c
     CounterSamples.c
     DataSource.c
     Defaults.c
     EnumObjectItems.c
     ExpandPath.c
     FormatFromRawValue.c
+    MakePath.c
+    NameLookup.c
     ParsePath.c
     ProcessorFrequency.c
     Statistics.c
