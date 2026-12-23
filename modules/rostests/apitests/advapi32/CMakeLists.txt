@@ -102,6 +102,9 @@ list(APPEND SOURCE
     SetSecurityInfoAcl.c
     ServiceArgs.c
     ServiceCrash.c
+    ServiceDependents.c
+    ServiceInitialStatus.c
+    ServiceDelayedStart.c
     ServiceControlDuringStart.c
     ServiceProcessAccess.c
     ServiceProcessIsolation.c

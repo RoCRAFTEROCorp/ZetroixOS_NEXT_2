@@ -368,6 +368,9 @@ extern void func_difftime64(void);
 extern void func_time_mktime64(void);
 extern void func_time_mktime_zone(void);
 extern void func_time_mktime32_invalid(void);
+extern void func_time_locale_names_narrow(void);
+extern void func_time_locale_names_wide(void);
+extern void func_time_locale_names_struct(void);
 extern void func_time_format(void);
 extern void func_trunc(void);
 extern void func__wcreate_locale(void);
@@ -766,6 +769,9 @@ const struct test winetest_testlist[] =
     { "time_mktime64", func_time_mktime64 },
     { "time_mktime_zone", func_time_mktime_zone },
     { "time_mktime32_invalid", func_time_mktime32_invalid },
+    { "time_locale_names_narrow", func_time_locale_names_narrow },
+    { "time_locale_names_wide", func_time_locale_names_wide },
+    { "time_locale_names_struct", func_time_locale_names_struct },
     { "time_format", func_time_format },
     { "trunc", func_trunc },
     { "_wcreate_locale", func__wcreate_locale },
