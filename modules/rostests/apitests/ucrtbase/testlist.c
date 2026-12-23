@@ -365,6 +365,9 @@ extern void func_strnlen(void);
 extern void func_round_mode(void);
 extern void func__ismbbtrail_l(void);
 extern void func_difftime64(void);
+extern void func_time_mktime64(void);
+extern void func_time_mktime_zone(void);
+extern void func_time_mktime32_invalid(void);
 extern void func_time_format(void);
 extern void func_trunc(void);
 extern void func__wcreate_locale(void);
@@ -391,6 +394,9 @@ extern void func_strnset_s(void);
 extern void func_strset_s(void);
 extern void func_intcvt_s(void);
 extern void func_wintcvt_s(void);
+extern void func_fltcvt_ecvt(void);
+extern void func_fltcvt_fcvt(void);
+extern void func_fltcvt_gcvt(void);
 extern void func_secure_fltcvt(void);
 extern void func_secure_path(void);
 extern void func_secure_env(void);
@@ -757,6 +763,9 @@ const struct test winetest_testlist[] =
     { "round_mode", func_round_mode },
     { "_ismbbtrail_l", func__ismbbtrail_l },
     { "difftime64", func_difftime64 },
+    { "time_mktime64", func_time_mktime64 },
+    { "time_mktime_zone", func_time_mktime_zone },
+    { "time_mktime32_invalid", func_time_mktime32_invalid },
     { "time_format", func_time_format },
     { "trunc", func_trunc },
     { "_wcreate_locale", func__wcreate_locale },
@@ -783,6 +792,9 @@ const struct test winetest_testlist[] =
     { "strset_s", func_strset_s },
     { "intcvt_s", func_intcvt_s },
     { "wintcvt_s", func_wintcvt_s },
+    { "fltcvt_ecvt", func_fltcvt_ecvt },
+    { "fltcvt_fcvt", func_fltcvt_fcvt },
+    { "fltcvt_gcvt", func_fltcvt_gcvt },
     { "secure_fltcvt", func_secure_fltcvt },
     { "secure_path", func_secure_path },
     { "secure_env", func_secure_env },

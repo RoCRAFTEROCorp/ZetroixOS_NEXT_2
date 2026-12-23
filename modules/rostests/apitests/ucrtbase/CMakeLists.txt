@@ -323,6 +323,9 @@ search_lfind.c
     round_mode.c
     _ismbbtrail_l.c
     difftime64.c
+    time_mktime64.c
+    time_mktime_zone.c
+    time_mktime32_invalid.c
     time_format.c
     trunc.c
     _wcreate_locale.c
@@ -348,6 +351,9 @@ search_lfind.c
     strset_s.c
     intcvt_s.c
     wintcvt_s.c
+    fltcvt_ecvt.c
+    fltcvt_fcvt.c
+    fltcvt_gcvt.c
     secure_fltcvt.c
     secure_path.c
     secure_env.c
