@@ -37,6 +37,9 @@ list(APPEND SOURCE
     mbstring_search.c
     math_norm.c
     rand.c
+    mbstring_ncopy.c
+    mbstring_plainncopy.c
+    mbstring_ncat.c
     memset.c
     runtime_fma3.c
     fpclass_helpers_classify.c
