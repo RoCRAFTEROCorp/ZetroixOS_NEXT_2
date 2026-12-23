@@ -24,9 +24,11 @@ extern void func_DuplicateTokenEx(void);
 extern void func_EnableTraceEx(void);
 extern void func_EnumerateTraceGuidsEx(void);
 extern void func_EventLogDefaults(void);
+extern void func_EventSource(void);
 extern void func_eventlog_supp(void);
 extern void func_Hash(void);
 extern void func_HKEY_CLASSES_ROOT(void);
+extern void func_ImportKeySalt(void);
 extern void func_InitiateShutdown(void);
 extern void func_ImpersonateRestricted(void);
 extern void func_IntegrityLabels(void);
@@ -118,6 +120,7 @@ extern void func_TraceGuids(void);
 extern void func_UserHiveAccess(void);
 
 extern void func_AuditPolicy(void);
+extern void func_DefaultEnvironment(void);
 extern void func_EventAccess(void);
 extern void func_InstallTraceGuids(void);
 extern void func_ServiceDynamic(void);
@@ -150,9 +153,11 @@ const struct test winetest_testlist[] =
     { "EnableTraceEx", func_EnableTraceEx },
     { "EnumerateTraceGuidsEx", func_EnumerateTraceGuidsEx },
     { "EventLogDefaults", func_EventLogDefaults },
+    { "EventSource", func_EventSource },
     { "eventlog_supp", func_eventlog_supp },
     { "Hash", func_Hash },
     { "HKEY_CLASSES_ROOT", func_HKEY_CLASSES_ROOT },
+    { "ImportKeySalt", func_ImportKeySalt },
     { "InitiateShutdown", func_InitiateShutdown },
     { "ImpersonateRestricted", func_ImpersonateRestricted },
     { "IntegrityLabels", func_IntegrityLabels },
@@ -243,6 +248,7 @@ const struct test winetest_testlist[] =
     { "TraceGuids", func_TraceGuids },
     { "UserHiveAccess", func_UserHiveAccess },
     { "AuditPolicy", func_AuditPolicy },
+    { "DefaultEnvironment", func_DefaultEnvironment },
     { "EventAccess", func_EventAccess },
     { "InstallTraceGuids", func_InstallTraceGuids },
     { "ServiceDynamic", func_ServiceDynamic },

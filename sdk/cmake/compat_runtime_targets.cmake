@@ -308,6 +308,10 @@ set(COMPAT_RUNTIME_MODULES
     opcservices
     opengl32
     pdh
+    perfctrs
+    perfdisk
+    perfos
+    perfproc
     photometadatahandler
     portabledevicetypes
     powrprof

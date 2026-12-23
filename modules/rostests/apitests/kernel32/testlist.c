@@ -58,6 +58,7 @@ extern void func_ConsoleAlias(void);
 extern void func_ConsoleAllocHandles(void);
 extern void func_ConsoleAttachAccess(void);
 extern void func_ConsoleCharInput(void);
+extern void func_ConsoleCloseEvent(void);
 extern void func_ConsoleCommandHistory(void);
 extern void func_ConsoleCP(void);
 extern void func_ConsoleFontInfo(void);
@@ -116,6 +117,7 @@ extern void func_DateTimeBufferSizes(void);
 extern void func_DateTimeFormatFlags(void);
 extern void func_EnumDateTimeFormats(void);
 extern void func_EnumSystemCodePages(void);
+extern void func_EventLogMessages(void);
 extern void func_FindActCtxSectionStringW(void);
 extern void func_FileStorageInfo(void);
 extern void func_FileIoOverlappedRange(void);
@@ -399,6 +401,7 @@ const struct test winetest_testlist[] =
     { "WriteProcessMemoryAccess", func_WriteProcessMemoryAccess },
     { "ConsoleCharInput",            func_ConsoleCharInput },
     { "ExportStubs", func_ExportStubs },
+    { "ConsoleCloseEvent",           func_ConsoleCloseEvent },
     { "ConsoleCommandHistory",     func_ConsoleCommandHistory },
     { "ConsoleCP",                   func_ConsoleCP },
     { "ConsoleFontInfo",           func_ConsoleFontInfo },
@@ -457,6 +460,7 @@ const struct test winetest_testlist[] =
     { "DateTimeFormatFlags",         func_DateTimeFormatFlags },
     { "EnumDateTimeFormats",         func_EnumDateTimeFormats },
     { "EnumSystemCodePages",         func_EnumSystemCodePages },
+    { "EventLogMessages",            func_EventLogMessages },
     { "FindActCtxSectionStringW",    func_FindActCtxSectionStringW },
     { "FileStorageInfo",             func_FileStorageInfo },
     { "FileIoOverlappedRange",       func_FileIoOverlappedRange },

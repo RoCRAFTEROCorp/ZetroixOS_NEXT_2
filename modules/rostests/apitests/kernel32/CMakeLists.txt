@@ -61,6 +61,7 @@ list(APPEND SOURCE
     PrefetchVirtualMemory.c
     ProcessActCtxDependency.c
     ProcessAddressSpaceIsolation.c
+    ConsoleCloseEvent.c
     ConsoleCommandHistory.c
     ConsoleCP.c
     ConsoleCtrlCRead.c
@@ -124,6 +125,7 @@ list(APPEND SOURCE
     WriteProcessMemoryAccess.c
     EnumDateTimeFormats.c
     EnumSystemCodePages.c
+    EventLogMessages.c
     FindActCtxSectionStringW.c
     FileStorageInfo.c
     FileIoOverlappedRange.c
