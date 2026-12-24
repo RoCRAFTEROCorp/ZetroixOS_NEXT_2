@@ -11,6 +11,7 @@ endif()
 
 list(APPEND SOURCE
     _ismbchira_l.c
+    env_validation.c
     wcsncat_s.c
     wcsncpy_s.c
     wcsdup.c
@@ -150,6 +151,7 @@ search_lfind.c
     _mblen_l.c
     iswalpha.c
     copysign_special.c
+    sign_nan.c
     _ismbbkalnum_l.c
     wctob.c
     ../crt/cos.c

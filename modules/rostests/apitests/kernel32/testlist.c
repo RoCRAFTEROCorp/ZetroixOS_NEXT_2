@@ -157,6 +157,7 @@ extern void func_GetThreadTimes(void);
 extern void func_GetUILanguageInfo(void);
 extern void func_GetVolumeInformation(void);
 extern void func_GetWsChangesEx(void);
+extern void func_HardwareDescription(void);
 extern void func_HeapLowFragmentation(void);
 extern void func_HighResolutionTimerClock(void);
 extern void func_HeapSummary(void);
@@ -228,8 +229,10 @@ extern void func_PseudoConsoleCtrlC(void);
 extern void func_PseudoConsoleDuplexPipe(void);
 extern void func_PseudoConsoleLifetime(void);
 extern void func_PseudoConsoleNamedPipe(void);
+extern void func_PseudoConsoleTitle(void);
 extern void func_PseudoConsoleVtInput(void);
 extern void func_PseudoConsoleVtOutput(void);
+extern void func_PseudoConsoleWin32Input(void);
 extern void func_PssSnapshot(void);
 extern void func_PssWalk(void);
 extern void func_ResourceUILanguage(void);
@@ -332,6 +335,7 @@ extern void func_WriteFileSeekBack(void);
 extern void func_XState(void);
 
 extern void func_FileSecurityCache(void);
+extern void func_FragmentedFileGrowth(void);
 
 extern void func_CheckForReadOnlyResource(void);
 extern void func_CreateProcessParameters(void);
@@ -502,6 +506,7 @@ const struct test winetest_testlist[] =
     { "GetUILanguageInfo",           func_GetUILanguageInfo },
     { "GetVolumeInformation",        func_GetVolumeInformation },
     { "GetWsChangesEx",              func_GetWsChangesEx },
+    { "HardwareDescription",         func_HardwareDescription },
     { "HeapLowFragmentation",        func_HeapLowFragmentation },
     { "HighResolutionTimerClock",    func_HighResolutionTimerClock },
     { "HeapSummary",                 func_HeapSummary },
@@ -573,8 +578,10 @@ const struct test winetest_testlist[] =
     { "PseudoConsoleDuplexPipe",     func_PseudoConsoleDuplexPipe },
     { "PseudoConsoleLifetime",       func_PseudoConsoleLifetime },
     { "PseudoConsoleNamedPipe",      func_PseudoConsoleNamedPipe },
+    { "PseudoConsoleTitle",          func_PseudoConsoleTitle },
     { "PseudoConsoleVtInput",        func_PseudoConsoleVtInput },
     { "PseudoConsoleVtOutput",        func_PseudoConsoleVtOutput },
+    { "PseudoConsoleWin32Input",     func_PseudoConsoleWin32Input },
     { "PssSnapshot",                 func_PssSnapshot },
     { "PssWalk", func_PssWalk },
     { "ResourceUILanguage",          func_ResourceUILanguage },
@@ -640,6 +647,7 @@ const struct test winetest_testlist[] =
     { "TimeZoneKeepsTime",           func_TimeZoneKeepsTime },
     { "TimeZoneKeyNameType",         func_TimeZoneKeyNameType },
     { "FileTimeOrdering",             func_FileTimeOrdering },
+    { "FragmentedFileGrowth", func_FragmentedFileGrowth },
     { "CalendarInfoOutput",           func_CalendarInfoOutput },
     { "LocalFileTimeConversion",      func_LocalFileTimeConversion },
     { "ProcessPowerThrottling",      func_ProcessPowerThrottling },

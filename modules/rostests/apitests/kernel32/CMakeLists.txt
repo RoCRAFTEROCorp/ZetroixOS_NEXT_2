@@ -140,6 +140,7 @@ list(APPEND SOURCE
     FLS.c
     FlushProcessWriteBuffers.c
     FormatMessage.c
+    FragmentedFileGrowth.c
     GetComputerNameEx.c
     GetCPInfo.c
     GetCurrentDirectory.c
@@ -165,6 +166,7 @@ list(APPEND SOURCE
     GetUILanguageInfo.c
     GetVolumeInformation.c
     GetWsChangesEx.c
+    HardwareDescription.c
     HeapLowFragmentation.c
     HighResolutionTimerClock.c
     HeapSummary.c
@@ -243,8 +245,10 @@ list(APPEND SOURCE
     PseudoConsoleDuplexPipe.c
     PseudoConsoleLifetime.c
     PseudoConsoleNamedPipe.c
+    PseudoConsoleTitle.c
     PseudoConsoleVtInput.c
     PseudoConsoleVtOutput.c
+    PseudoConsoleWin32Input.c
     PssSnapshot.c
     PssWalk.c
     PrivMoveFileIdentityW.c
