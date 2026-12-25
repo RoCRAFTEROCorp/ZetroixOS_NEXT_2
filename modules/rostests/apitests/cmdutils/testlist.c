@@ -1,6 +1,7 @@
 #define STANDALONE
 #include <apitest.h>
 
+extern void func_where_option_errors(void);
 extern void func_attrib(void);
 extern void func_choice(void);
 extern void func_clip(void);
@@ -26,11 +27,15 @@ extern void func_tzutil(void);
 extern void func_wevtutil(void);
 extern void func_wmic(void);
 extern void func_where(void);
+extern void func_where_absolute(void);
+extern void func_where_relative(void);
+extern void func_where_qualified(void);
 extern void func_xcopy(void);
 extern void func_where_match_order(void);
 
 const struct test winetest_testlist[] =
 {
+    { "where_option_errors", func_where_option_errors },
     { "attrib", func_attrib },
     { "choice", func_choice },
     { "clip", func_clip },
@@ -56,6 +61,9 @@ const struct test winetest_testlist[] =
     { "wevtutil", func_wevtutil },
     { "wmic", func_wmic },
     { "where", func_where },
+    { "where_absolute", func_where_absolute },
+    { "where_relative", func_where_relative },
+    { "where_qualified", func_where_qualified },
     { "xcopy", func_xcopy },
     { "where_match_order", func_where_match_order },
     { 0, 0 }

@@ -13,6 +13,9 @@ extern void func_makepath_dbcs(void);
 extern void func_fullpath(void);
 extern void func_wfullpath(void);
 extern void func_searchenv(void);
+extern void func_filesearch_narrow(void);
+extern void func_filesearch_wide(void);
+extern void func_filesearch_variants(void);
 extern void func_wsearchenv(void);
 extern void func_cwd(void);
 extern void func_directory(void);
@@ -56,6 +59,12 @@ extern void func_stdio_wformat_out(void);
 extern void func_stdio_wformat_in(void);
 extern void func_stdio_vformat_in(void);
 extern void func_stdio_vformat_out(void);
+extern void func_stdio_secure_vformat_out(void);
+extern void func_stdio_secure_vformat_in(void);
+extern void func_stdio_secure_counted_in(void);
+extern void func_stdio_secure_vformat_out_locale(void);
+extern void func_stdio_secure_vformat_in_locale(void);
+extern void func_stdio_secure_counted_in_locale(void);
 extern void func_stdlib_integer_locale(void);
 extern void func_stdlib_numeric_locale(void);
 extern void func_stdlib_simple_numeric(void);
@@ -212,6 +221,11 @@ extern void func_wctype_alpha_digit_l(void);
 extern void func_wctype_space_print_l(void);
 extern void func_wctype_mask_symbol_l(void);
 extern void func_wctype_case_ascii_l(void);
+extern void func_ctype_symbol(void);
+extern void func_ctype_isctype(void);
+extern void func_ctype_locale(void);
+extern void func_ctype_case(void);
+extern void func_ctype_classify(void);
 extern void func_wctype(void);
 extern void func_asin(void);
 extern void func__strncoll_l(void);
@@ -321,6 +335,9 @@ extern void func_memcmp(void);
 extern void func_byteswap_ushort(void);
 extern void func_byteswap_ulong(void);
 extern void func_byteswap_uint64(void);
+extern void func_bit_rotate64(void);
+extern void func_bit_lrotate(void);
+extern void func_bit_rotate32(void);
 extern void func_doserrno_access(void);
 extern void func_errno_access(void);
 extern void func_errno_independence(void);
@@ -411,6 +428,10 @@ extern void func_strnlen(void);
 extern void func_round_mode(void);
 extern void func__ismbbtrail_l(void);
 extern void func_difftime64(void);
+extern void func_time_measure_clock(void);
+extern void func_time_measure_timespec(void);
+extern void func_time_measure_ftime(void);
+extern void func_time_measure_time(void);
 extern void func_time_mktime64(void);
 extern void func_time_mktime_zone(void);
 extern void func_time_mktime32_invalid(void);
@@ -435,6 +456,10 @@ extern void func_wcscspn(void);
 extern void func_asinh_range(void);
 extern void func__ismbbgraph_l(void);
 extern void func_wcsicmp(void);
+extern void func_wstring_casecmp(void);
+extern void func_wstring_casecmp_locale(void);
+extern void func_wstring_ncasecmp(void);
+extern void func_wstring_ncasecmp_locale(void);
 extern void func_nextafter(void);
 extern void func_strlwr_s(void);
 extern void func_strupr_s(void);
@@ -652,6 +677,11 @@ const struct test winetest_testlist[] =
     { "wctype_space_print_l", func_wctype_space_print_l },
     { "wctype_mask_symbol_l", func_wctype_mask_symbol_l },
     { "wctype_case_ascii_l", func_wctype_case_ascii_l },
+    { "ctype_symbol", func_ctype_symbol },
+    { "ctype_isctype", func_ctype_isctype },
+    { "ctype_locale", func_ctype_locale },
+    { "ctype_case", func_ctype_case },
+    { "ctype_classify", func_ctype_classify },
     { "wctype", func_wctype },
     { "asin", func_asin },
     { "_strncoll_l", func__strncoll_l },
@@ -761,6 +791,9 @@ const struct test winetest_testlist[] =
     { "byteswap_ushort", func_byteswap_ushort },
     { "byteswap_ulong", func_byteswap_ulong },
     { "byteswap_uint64", func_byteswap_uint64 },
+    { "bit_rotate64", func_bit_rotate64 },
+    { "bit_lrotate", func_bit_lrotate },
+    { "bit_rotate32", func_bit_rotate32 },
     { "doserrno_access", func_doserrno_access },
     { "errno_access", func_errno_access },
     { "errno_independence", func_errno_independence },
@@ -851,6 +884,10 @@ const struct test winetest_testlist[] =
     { "round_mode", func_round_mode },
     { "_ismbbtrail_l", func__ismbbtrail_l },
     { "difftime64", func_difftime64 },
+    { "time_measure_clock", func_time_measure_clock },
+    { "time_measure_timespec", func_time_measure_timespec },
+    { "time_measure_ftime", func_time_measure_ftime },
+    { "time_measure_time", func_time_measure_time },
     { "time_mktime64", func_time_mktime64 },
     { "time_mktime_zone", func_time_mktime_zone },
     { "time_mktime32_invalid", func_time_mktime32_invalid },
@@ -875,6 +912,10 @@ const struct test winetest_testlist[] =
     { "asinh_range", func_asinh_range },
     { "_ismbbgraph_l", func__ismbbgraph_l },
     { "wcsicmp", func_wcsicmp },
+    { "wstring_casecmp", func_wstring_casecmp },
+    { "wstring_casecmp_locale", func_wstring_casecmp_locale },
+    { "wstring_ncasecmp", func_wstring_ncasecmp },
+    { "wstring_ncasecmp_locale", func_wstring_ncasecmp_locale },
     { "nextafter", func_nextafter },
     { "strlwr_s", func_strlwr_s },
     { "strupr_s", func_strupr_s },
@@ -948,6 +989,9 @@ const struct test winetest_testlist[] =
     { "fullpath", func_fullpath },
     { "wfullpath", func_wfullpath },
     { "searchenv", func_searchenv },
+    { "filesearch_narrow", func_filesearch_narrow },
+    { "filesearch_wide", func_filesearch_wide },
+    { "filesearch_variants", func_filesearch_variants },
     { "wsearchenv", func_wsearchenv },
     { "cwd", func_cwd },
     { "directory", func_directory },
@@ -984,6 +1028,12 @@ const struct test winetest_testlist[] =
     { "stdio_wformat_in", func_stdio_wformat_in },
     { "stdio_vformat_in", func_stdio_vformat_in },
     { "stdio_vformat_out", func_stdio_vformat_out },
+    { "stdio_secure_vformat_out", func_stdio_secure_vformat_out },
+    { "stdio_secure_vformat_in", func_stdio_secure_vformat_in },
+    { "stdio_secure_counted_in", func_stdio_secure_counted_in },
+    { "stdio_secure_vformat_out_locale", func_stdio_secure_vformat_out_locale },
+    { "stdio_secure_vformat_in_locale", func_stdio_secure_vformat_in_locale },
+    { "stdio_secure_counted_in_locale", func_stdio_secure_counted_in_locale },
     { "stdlib_integer_locale", func_stdlib_integer_locale },
     { "stdlib_numeric_locale", func_stdlib_numeric_locale },
     { "stdlib_simple_numeric", func_stdlib_simple_numeric },
