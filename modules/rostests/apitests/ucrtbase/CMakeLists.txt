@@ -28,6 +28,13 @@ list(APPEND SOURCE
     startup_command_line.c
     startup_argv_config.c
     startup_environment.c
+    lowio_get_osfhandle.c
+    lowio_open_osfhandle.c
+    lowio_position.c
+    lowio_resize.c
+    lowio_open.c
+    lowio_locking.c
+    lowio_state.c
     lowio_create.c
     string_token.c
     wstring_token.c
@@ -90,6 +97,10 @@ list(APPEND SOURCE
     wstring_collate.c
     string_xfrm.c
     wstring_xfrm.c
+    mbstring_count.c
+    mbstring_plaincount.c
+    mbstring_plainlength.c
+    mbstring_plainnlength.c
     mbstring_to_mbc.c
     mbstring_to_mbb.c
     mbstring_plaincharconv.c

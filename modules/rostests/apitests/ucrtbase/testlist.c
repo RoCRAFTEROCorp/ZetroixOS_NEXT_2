@@ -71,6 +71,13 @@ extern void func_math_edge(void);
 extern void func_startup_command_line(void);
 extern void func_startup_argv_config(void);
 extern void func_startup_environment(void);
+extern void func_lowio_get_osfhandle(void);
+extern void func_lowio_open_osfhandle(void);
+extern void func_lowio_position(void);
+extern void func_lowio_resize(void);
+extern void func_lowio_open(void);
+extern void func_lowio_locking(void);
+extern void func_lowio_state(void);
 extern void func_string_token(void);
 extern void func_wstring_token(void);
 extern void func_wstring_token_legacy(void);
@@ -142,6 +149,10 @@ extern void func_wstring_collate(void);
 extern void func_string_xfrm(void);
 extern void func_wstring_xfrm(void);
 extern void func_mbstring_search(void);
+extern void func_mbstring_count(void);
+extern void func_mbstring_plaincount(void);
+extern void func_mbstring_plainlength(void);
+extern void func_mbstring_plainnlength(void);
 extern void func_mbstring_to_mbc(void);
 extern void func_mbstring_to_mbb(void);
 extern void func_mbstring_plaincharconv(void);
@@ -486,6 +497,13 @@ const struct test winetest_testlist[] =
     { "startup_command_line", func_startup_command_line },
     { "startup_argv_config", func_startup_argv_config },
     { "startup_environment", func_startup_environment },
+    { "lowio_get_osfhandle", func_lowio_get_osfhandle },
+    { "lowio_open_osfhandle", func_lowio_open_osfhandle },
+    { "lowio_position", func_lowio_position },
+    { "lowio_resize", func_lowio_resize },
+    { "lowio_open", func_lowio_open },
+    { "lowio_locking", func_lowio_locking },
+    { "lowio_state", func_lowio_state },
 { "lowio_create", func_lowio_create },
     { "string_token", func_string_token },
     { "wstring_token", func_wstring_token },
@@ -558,6 +576,10 @@ const struct test winetest_testlist[] =
     { "string_xfrm", func_string_xfrm },
     { "wstring_xfrm", func_wstring_xfrm },
     { "mbstring_search", func_mbstring_search },
+    { "mbstring_count", func_mbstring_count },
+    { "mbstring_plaincount", func_mbstring_plaincount },
+    { "mbstring_plainlength", func_mbstring_plainlength },
+    { "mbstring_plainnlength", func_mbstring_plainnlength },
     { "mbstring_to_mbc", func_mbstring_to_mbc },
     { "mbstring_to_mbb", func_mbstring_to_mbb },
     { "mbstring_plaincharconv", func_mbstring_plaincharconv },
