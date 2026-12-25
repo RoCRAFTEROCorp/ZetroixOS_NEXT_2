@@ -12,7 +12,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <d3d11_4.h>
-#include <dxgi1_2.h>
+#include <dxgi1_4.h>
 #include <d3dkmthk.h>
 #include <d3dcompiler.h>
 #include <assert.h>
@@ -448,10 +448,55 @@ ULONG SplitAroundOccluder(const Texture &Target, const RECT &Clip, RECT Parts[4]
 /* The general layer shaders evaluate every option per pixel, which a
  * software rasterizer pays for in full; a layer that uses none of them
  * draws with the variant that leaves them out. */
+/* How the client shows its frame: turned, in its own size, or from another color space. */
+static void SetPresentation(Constants &Data, const DWM_WIN *Window)
+{
+    ULONG Turns = Window->DxRotation > DWM_DX_ROTATION_IDENTITY ? Window->DxRotation - DWM_DX_ROTATION_IDENTITY : 0;
+    ULONG Width = Turns & 1 ? Window->DxSourceHeight : Window->DxSourceWidth;
+    ULONG Height = Turns & 1 ? Window->DxSourceWidth : Window->DxSourceHeight;
+
+    assert(Window->DxRotation <= DWM_DX_ROTATION_270);
+    Data.Presentation[0] = (FLOAT)Turns;
+    if ((Window->LayerFlags & DWM_WINDOW_DX_UNSCALED) && Width != 0 && Height != 0)
+    {
+        Data.Presentation[1] = 1.0f;
+        Data.Presentation[2] = (FLOAT)Window->DxDrawWidth / Width;
+        Data.Presentation[3] = (FLOAT)Window->DxDrawHeight / Height;
+    }
+    if (Window->DxFormat == DWM_DX_FORMAT_R16G16B16A16_FLOAT)
+        return;
+    switch (Window->DxColorSpace)
+    {
+        case DXGI_COLOR_SPACE_RGB_STUDIO_G22_NONE_P2020:
+        case DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P2020:
+            Data.ColorSpace[2] = 1.0f;
+            break;
+        case DXGI_COLOR_SPACE_RGB_STUDIO_G24_NONE_P709:
+        case DXGI_COLOR_SPACE_RGB_STUDIO_G24_NONE_P2020:
+            Data.ColorSpace[2] = 2.0f;
+            break;
+        case DXGI_COLOR_SPACE_RGB_STUDIO_G2084_NONE_P2020:
+        case DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020:
+            Data.ColorSpace[2] = 3.0f;
+            break;
+    }
+    if (Data.ColorSpace[2] != 0 && Window->DxColorSpace != DXGI_COLOR_SPACE_RGB_STUDIO_G24_NONE_P709)
+        Data.ColorSpace[3] = 1.0f;
+    if (Window->DxColorSpace != DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709 &&
+        Window->DxColorSpace != DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P2020 &&
+        Window->DxColorSpace != DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020)
+    {
+        BOOL Deep = Window->DxFormat == DWM_DX_FORMAT_R10G10B10A2_UNORM;
+        Data.ColorSpace[0] = Deep ? 64.0f / 1023.0f : 16.0f / 255.0f;
+        Data.ColorSpace[1] = Deep ? 1023.0f / 876.0f : 255.0f / 219.0f;
+    }
+}
+
 static Shader PlainVariant(Shader Program, const Constants &Data)
 {
     if (Data.SourceScale[0] != 0 || Data.SourceScale[1] != 0 ||
-        Data.SourceScale[2] != 0 || Data.SourceScale[3] != 0)
+        Data.SourceScale[2] != 0 || Data.SourceScale[3] != 0 ||
+        Data.Presentation[0] != 0 || Data.Presentation[1] != 0 || Data.ColorSpace[1] != 0 || Data.ColorSpace[2] != 0)
         return Program;
     if (Program == DwmShaderCopy)
         return DwmShaderCopyPlain;
@@ -2537,6 +2582,8 @@ BOOL DrawLayer(const DWM_WIN *Window, const BYTE *Pixels, BOOL Client, LONG Orig
         Data.SourceScale[1] = (FLOAT)Window->DxSourceHeight / Window->DxHeight;
         Data.SourceScale[3] = 1.0f;
     }
+    if (Client)
+        SetPresentation(Data, Window);
     if (!Client)
     {
         Data.SourceOrigin[0] = (FLOAT)Window->SourceX;
@@ -2594,6 +2641,17 @@ BOOL DrawLayer(const DWM_WIN *Window, const BYTE *Pixels, BOOL Client, LONG Orig
                         Program == DwmShaderCopy ? Window->BaseWidth : (ULONGLONG)Window->cx;
     ULONGLONG TexelsY = Client ? (Data.SourceScale[0] != 0 ? Window->DxSourceHeight : Window->DxHeight) :
                         Program == DwmShaderCopy ? Window->BaseHeight : (ULONGLONG)Window->cy;
+    if (Client && Window->DxRotation > DWM_DX_ROTATION_IDENTITY && !(Window->DxRotation & 1))
+    {
+        ULONGLONG Turned = TexelsX;
+        TexelsX = TexelsY;
+        TexelsY = Turned;
+    }
+    if (Data.Presentation[1] != 0)
+    {
+        TexelsX = Window->DxDrawWidth;
+        TexelsY = Window->DxDrawHeight;
+    }
     BOOL Exact = Data.Flags[2] == 0 && Width > 0 && Height > 0 &&
                  TexelsX == (ULONGLONG)Width && TexelsY == (ULONGLONG)Height;
     ID3D11ShaderResourceView *Backdrop = NULL;
@@ -3514,7 +3572,7 @@ OpaqueClientRect(const DWM_WIN *Window, RECT *Rect)
         Window->DxGlobalShare == 0 || Window->DxUpdateId == 0 || Window->AnimFlags != 0 ||
         ((Window->LayerFlags & DWM_LWA_ALPHA) && Window->Alpha < 255) ||
         (Window->LayerFlags & (DWM_LWA_COLORKEY | DWM_WINDOW_PREMULTIPLIED_ALPHA |
-                               DWM_WINDOW_DX_PREMULTIPLIED_ALPHA | DWM_WINDOW_SHAPED)) ||
+                               DWM_WINDOW_DX_PREMULTIPLIED_ALPHA | DWM_WINDOW_SHAPED | DWM_WINDOW_DX_CLIPPED)) ||
         (Window->BlurFlags & DWM_BLUR_ENABLE) ||
         (Window->BackdropType == DWM_BACKDROP_TRANSIENT && Window->BackdropOpacity < 255 &&
          Window->BackdropRegion == DWM_BACKDROP_REGION_WINDOW) ||
@@ -3599,6 +3657,8 @@ OverlayClient(ULONG Index, RECT *Rect)
         Client.Width != (LONG)Window->DxWidth || Client.Height != (LONG)Window->DxHeight ||
         Window->DxSourceX != 0 || Window->DxSourceY != 0 ||
         Window->DxSourceWidth != Window->DxWidth || Window->DxSourceHeight != Window->DxHeight ||
+        Window->DxRotation > DWM_DX_ROTATION_IDENTITY || Window->DxColorSpace != 0 ||
+        (Window->LayerFlags & DWM_WINDOW_DX_UNSCALED) != 0 ||
         Rect->left != Client.Left || Rect->top != Client.Top ||
         Rect->right != Client.Left + Client.Width || Rect->bottom != Client.Top + Client.Height)
     {
@@ -3916,7 +3976,7 @@ FadingClientRect(const DWM_WIN *Window, LONG OriginX, LONG OriginY, RECT *Rect)
 static BOOL
 DrawBaseLayer(const DWM_WIN *Window, const BYTE *Pixels, LONG OriginX, LONG OriginY, const Texture *Client)
 {
-    RECT Covered;
+    RECT Covered, Hidden;
 
     if (Client == NULL || !FadingClientRect(Window, OriginX, OriginY, &Covered))
         return DrawLayer(Window, Pixels, FALSE, OriginX, OriginY);
@@ -3927,6 +3987,23 @@ DrawBaseLayer(const DWM_WIN *Window, const BYTE *Pixels, LONG OriginX, LONG Orig
     for (ULONG Index = 0; Index < ARRAYSIZE(Around); ++Index)
         if (!IsRectEmpty(&Around[Index]) &&
             !DrawLayer(Window, Pixels, FALSE, OriginX, OriginY, NULL, &Around[Index]))
+            return FALSE;
+    for (ULONG Index = 0; DwmFrameHiddenRect(Window, Index, OriginX, OriginY, &Covered, &Hidden); ++Index)
+        if (!IsRectEmpty(&Hidden) && !DrawLayer(Window, Pixels, FALSE, OriginX, OriginY, NULL, &Hidden))
+            return FALSE;
+    return TRUE;
+}
+
+/* Draws the frame of a window where the windows above it leave it visible. */
+static BOOL
+DrawClientLayer(const DWM_WIN *Window, LONG OriginX, LONG OriginY, Texture *Client)
+{
+    RECT Shown;
+
+    if (!(Window->LayerFlags & DWM_WINDOW_DX_CLIPPED))
+        return DrawLayer(Window, NULL, TRUE, OriginX, OriginY, Client);
+    for (ULONG Index = 0; DwmFrameShownRect(Window, Index, OriginX, OriginY, &Shown); ++Index)
+        if (!DrawLayer(Window, NULL, TRUE, OriginX, OriginY, Client, &Shown))
             return FALSE;
     return TRUE;
 }
@@ -3947,7 +4024,7 @@ DrawWindowLayers(const DWM_WIN *Window, const BYTE *Pixels, LONG OriginX, LONG O
     for (ULONG Index = 0; Client != NULL && Index < State.OverlayCount; ++Index)
         if (State.Overlays[Index].SurfaceId == Window->SurfaceId)
             return TRUE;
-    if (Client != NULL && !DrawLayer(Window, NULL, TRUE, OriginX, OriginY, Client))
+    if (Client != NULL && !DrawClientLayer(Window, OriginX, OriginY, Client))
         return FALSE;
     return TRUE;
 }
@@ -3994,7 +4071,7 @@ DrawExistingWindowLayers(const DWM_WIN *Window, LONG OriginX, LONG OriginY,
 {
     if (Base != NULL && !DrawLayer(Window, NULL, FALSE, OriginX, OriginY, Base))
         return FALSE;
-    if (Client != NULL && !DrawLayer(Window, NULL, TRUE, OriginX, OriginY, Client))
+    if (Client != NULL && !DrawClientLayer(Window, OriginX, OriginY, Client))
         return FALSE;
     return TRUE;
 }
@@ -4469,7 +4546,7 @@ OpenDCompSurface(const DWM_VISUAL_SURFACE_DESC *Desc)
     return Slot;
 }
 
-C_ASSERT(sizeof(Constants) == 70 * 16);
+C_ASSERT(sizeof(Constants) == 72 * 16);
 
 static void
 FillVisualClipConstants(Constants &Data, const DWM_VISUAL_CLIP_STACK *Clips)
@@ -4908,7 +4985,14 @@ DwmD3dVisualTree(const DWM_WIN *Window, BOOL Topmost, LONG OriginX, LONG OriginY
     State.VisualHostBounds[3] = (FLOAT)Geometry.Height;
     State.VisualHostCornerRadius = (FLOAT)min(Window->CornerRadius,
                                               (ULONG)min(Geometry.Width / 2, Geometry.Height / 2));
-    BOOL Ok = DwmVisualTreeRenderWindow(Window->WindowHandle, Topmost, ClientX, ClientY, &Clip, WindowAlpha);
+    BOOL Ok = TRUE;
+    RECT Shown;
+    if (Topmost || !(Window->LayerFlags & DWM_WINDOW_DX_CLIPPED))
+        Ok = DwmVisualTreeRenderWindow(Window->WindowHandle, Topmost, ClientX, ClientY, &Clip, WindowAlpha);
+    else
+        for (ULONG Index = 0; Ok && DwmFrameShownRect(Window, Index, OriginX, OriginY, &Shown); ++Index)
+            if (IntersectRect(&Shown, &Shown, &Clip))
+                Ok = DwmVisualTreeRenderWindow(Window->WindowHandle, FALSE, ClientX, ClientY, &Shown, WindowAlpha);
     State.VisualHostCornerRadius = 0.0f;
     State.OccluderActive = PrevOccluder;
     return Ok;
