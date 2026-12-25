@@ -26,6 +26,11 @@ list(APPEND SOURCE
     fpflags.c
     trig_x87.c
     startup_command_line.c
+    runtime_app_type.c
+    runtime_fmode.c
+    runtime_maxstdio.c
+    runtime_printf_count.c
+    runtime_new_handler.c
     startup_argv_config.c
     startup_environment.c
     lowio_get_osfhandle.c
@@ -57,6 +62,9 @@ list(APPEND SOURCE
     math_nan.c
     memset.c
     runtime_fma3.c
+    thread_begin.c
+    thread_beginex.c
+    thread_beginex_suspend.c
     fpclass_helpers_classify.c
     fpclass_helpers_sign.c
     fpclass_float_sign.c
@@ -238,6 +246,10 @@ search_lfind.c
     ../crt/_ultoa.c
     ../crt/_ltoa.c
     ../crt/_itoa.c
+    intstring_narrow32.c
+    intstring_narrow64.c
+    intstring_wide32.c
+    intstring_wide64.c
     ../crt/fpcontrol.c
     fpcontrol_set.c
     fpcontrol_reset.c
@@ -320,6 +332,10 @@ search_lfind.c
     locale_info.c
     locale_create.c
     locale_accessors.c
+    thread_locale_config.c
+    thread_locale_lock.c
+    thread_locale_current.c
+    thread_locale_wide.c
     stdio_fdopen.c
     stdio_fdopen_append.c
     stdio_fdopen_translation.c
@@ -439,6 +455,10 @@ search_lfind.c
     stdio_wide_transfer.c
     stdio_buffering.c
     stdio_file_reopen.c
+    stdio_nolock_narrow.c
+    stdio_nolock_wide.c
+    stdio_nolock_fileops.c
+    stdio_lock_file.c
     stdio_open_close.c
     stdio_file_management.c
     stdio_stream_state.c
