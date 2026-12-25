@@ -67,6 +67,7 @@ list(APPEND SOURCE
     ProcessAddressSpaceIsolation.c
     ConsoleCloseEvent.c
     ConsoleCommandHistory.c
+    CompressedAllocation.c
     ConsoleCP.c
     ConsoleCtrlCRead.c
     ConsoleFontInfo.c
@@ -212,6 +213,7 @@ list(APPEND SOURCE
     SharedMemoryTransfer.c
     MapFlush.c
     StarvationBoost.c
+    DeleteTimerQueueTimer.c
     SystemTimeChangeTimers.c
     TzSpecificLocalTimeEx.c
     TimeZoneKeepsTime.c
