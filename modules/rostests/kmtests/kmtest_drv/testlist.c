@@ -447,6 +447,7 @@ KMT_TESTFUNC Test_KdBootDebugger;
 KMT_TESTFUNC Test_KdComPortInUse;
 KMT_TESTFUNC Test_KdbSystemBreak;
 KMT_TESTFUNC Test_KdShutdownCrash;
+KMT_TESTFUNC Test_KdDebuggerDataBlock;
 KMT_TESTFUNC Test_KdDebuggerPresent;
 KMT_TESTFUNC Test_KdPrintComponent;
 KMT_TESTFUNC Test_KdPrintStatus;
@@ -473,6 +474,7 @@ KMT_TESTFUNC Test_KeDeferredReady;
 KMT_TESTFUNC Test_KeIdleSteal;
 KMT_TESTFUNC Test_KeCacheInvalidation;
 KMT_TESTFUNC Test_KeCrashDumpHeader;
+KMT_TESTFUNC Test_KePersistentThreadState;
 KMT_TESTFUNC Test_KeClockHeldOff;
 KMT_TESTFUNC Test_KeClockKeepAlive;
 KMT_TESTFUNC Test_KeClockWatchdog;
@@ -1127,6 +1129,7 @@ const KMT_TEST TestList[] =
     { "KdChangeOption",                     Test_KdChangeOption },
     { "KdBootDebugger",                     Test_KdBootDebugger },
     { "KdComPortInUse",                     Test_KdComPortInUse },
+    { "KdDebuggerDataBlock",                Test_KdDebuggerDataBlock },
     { "KdDebuggerPresent",                  Test_KdDebuggerPresent },
     { "KdPrintComponent",                   Test_KdPrintComponent },
     { "KdPrintStatus",                      Test_KdPrintStatus },
@@ -1153,6 +1156,7 @@ const KMT_TEST TestList[] =
     { "KeIdleSteal",                        Test_KeIdleSteal },
     { "KeCacheInvalidation",                Test_KeCacheInvalidation },
     { "KeCrashDumpHeader",                  Test_KeCrashDumpHeader },
+    { "KePersistentThreadState",            Test_KePersistentThreadState },
     { "KeClockHeldOff",                     Test_KeClockHeldOff },
     { "KeClockKeepAlive",                   Test_KeClockKeepAlive },
     { "KeCycleTime",                        Test_KeCycleTime },
