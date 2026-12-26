@@ -220,9 +220,39 @@ SetLastWriteTime(
 }
 
 static BOOL
+BasepIsStreamName(
+    LPCWSTR Name,
+    ULONG Length)
+{
+    while (Length > 2 && Name[Length - 1] != L'\\' && Name[Length - 1] != L':')
+        Length--;
+    return Length > 2 && Name[Length - 1] == L':';
+}
+
+static BOOL
+BasepIsStreamOpen(
+    HANDLE FileHandle)
+{
+    PFILE_NAME_INFORMATION Name = NULL;
+    SIZE_T Size = FIELD_OFFSET(FILE_NAME_INFORMATION, FileName) + UNICODE_STRING_MAX_BYTES;
+    IO_STATUS_BLOCK IoStatusBlock;
+    BOOL IsStream = TRUE;
+
+    if (!NT_SUCCESS(NtAllocateVirtualMemory(NtCurrentProcess(), (PVOID *)&Name, 0, &Size,
+                                            MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)))
+        return TRUE;
+    if (NT_SUCCESS(NtQueryInformationFile(FileHandle, &IoStatusBlock, Name, (ULONG)Size, FileNameInformation)))
+        IsStream = BasepIsStreamName(Name->FileName, Name->FileNameLength / sizeof(WCHAR));
+    Size = 0;
+    NtFreeVirtualMemory(NtCurrentProcess(), (PVOID *)&Name, &Size, MEM_RELEASE);
+    return IsStream;
+}
+
+static BOOL
 BasepIsSameDestination(
     HANDLE FileHandleSource,
-    LPCWSTR lpNewFileName)
+    LPCWSTR lpNewFileName,
+    BOOL IsStream)
 {
     FILE_INTERNAL_INFORMATION SourceId, DestId;
     ULONG SourceVolumeBuffer[(sizeof(FILE_FS_VOLUME_INFORMATION) + MAX_PATH * sizeof(WCHAR)) / sizeof(ULONG)];
@@ -258,7 +288,21 @@ BasepIsSameDestination(
     }
 
     NtClose(FileHandleDest);
-    return SameFile;
+    if (!SameFile || IsStream)
+        return SameFile;
+
+    /* a snapshot has the numbers of its file, but the open source does not keep others from opening the file */
+    FileHandleDest = CreateFileW(lpNewFileName,
+                                 GENERIC_READ,
+                                 FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                 NULL,
+                                 OPEN_EXISTING,
+                                 0,
+                                 NULL);
+    if (FileHandleDest == INVALID_HANDLE_VALUE)
+        return TRUE;
+    NtClose(FileHandleDest);
+    return FALSE;
 }
 
 BOOL
@@ -280,18 +324,33 @@ BasepCopyFileExW(IN LPCWSTR lpExistingFileName,
     BOOL RC = FALSE;
     BOOL KeepDestOnError = FALSE;
     BOOL NoDeleteAccess = FALSE;
+    BOOL SourceIsWritten = FALSE;
+    BOOL IsStream;
     DWORD SystemError;
 
     FileHandleSource = CreateFileW(lpExistingFileName,
                                    GENERIC_READ,
-                                   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                   FILE_SHARE_READ | FILE_SHARE_DELETE,
                                    NULL,
                                    OPEN_EXISTING,
                                    FILE_ATTRIBUTE_NORMAL |
                                    ((dwCopyFlags & COPY_FILE_NO_BUFFERING) ? FILE_FLAG_NO_BUFFERING : 0),
                                    NULL);
+    if (FileHandleSource == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SHARING_VIOLATION)
+    {
+        SourceIsWritten = TRUE;
+        FileHandleSource = CreateFileW(lpExistingFileName,
+                                       GENERIC_READ,
+                                       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                       NULL,
+                                       OPEN_EXISTING,
+                                       FILE_ATTRIBUTE_NORMAL |
+                                       ((dwCopyFlags & COPY_FILE_NO_BUFFERING) ? FILE_FLAG_NO_BUFFERING : 0),
+                                       NULL);
+    }
     if (INVALID_HANDLE_VALUE != FileHandleSource)
     {
+        IsStream = BasepIsStreamOpen(FileHandleSource) || BasepIsStreamName(lpNewFileName, (ULONG)wcslen(lpNewFileName));
         errCode = NtQueryInformationFile(FileHandleSource,
                                          &IoStatusBlock,
                                          &FileStandard,
@@ -313,8 +372,10 @@ BasepCopyFileExW(IN LPCWSTR lpExistingFileName,
                 TRACE("Status 0x%08x obtaining FileBasicInformation for source\n", errCode);
                 BaseSetLastNTError(errCode);
             }
+            /* a source that others may write to, or another stream of the destination, does not keep the copy from emptying it */
             else if (!(dwCopyFlags & COPY_FILE_FAIL_IF_EXISTS) &&
-                     BasepIsSameDestination(FileHandleSource, lpNewFileName))
+                     (SourceIsWritten || IsStream) &&
+                     BasepIsSameDestination(FileHandleSource, lpNewFileName, IsStream))
             {
                 SetLastError(ERROR_SHARING_VIOLATION);
             }
@@ -322,11 +383,21 @@ BasepCopyFileExW(IN LPCWSTR lpExistingFileName,
             {
                 FileHandleDest = CreateFileW(lpNewFileName,
                                              GENERIC_WRITE | DELETE,
-                                             FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                             0,
                                              NULL,
                                              (dwCopyFlags & COPY_FILE_FAIL_IF_EXISTS) ? CREATE_NEW : CREATE_ALWAYS,
                                              FileBasic.FileAttributes,
                                              NULL);
+                if (INVALID_HANDLE_VALUE == FileHandleDest && GetLastError() == ERROR_SHARING_VIOLATION)
+                {
+                    FileHandleDest = CreateFileW(lpNewFileName,
+                                                 GENERIC_WRITE | DELETE,
+                                                 FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                                 NULL,
+                                                 (dwCopyFlags & COPY_FILE_FAIL_IF_EXISTS) ? CREATE_NEW : CREATE_ALWAYS,
+                                                 FileBasic.FileAttributes,
+                                                 NULL);
+                }
                 if (INVALID_HANDLE_VALUE == FileHandleDest && GetLastError() == ERROR_SHARING_VIOLATION)
                 {
                     NoDeleteAccess = TRUE;
