@@ -309,6 +309,7 @@ list(APPEND SOURCE
     ${REACTOS_SOURCE_DIR}/ntos/ke/waitobj.c
     ${REACTOS_SOURCE_DIR}/ntos/ke/workqueue.c
     ${REACTOS_SOURCE_DIR}/ntos/kse/kse.c
+    ${REACTOS_SOURCE_DIR}/ntos/mm/nt/ntunloaded.c
     ${REACTOS_SOURCE_DIR}/ntos/mm/pool/va/varegion.c
     ${REACTOS_SOURCE_DIR}/ntos/mm/pool/heap/heapcore.c
     ${REACTOS_SOURCE_DIR}/ntos/mm/pool/heap/heapseg.c
@@ -516,6 +517,7 @@ elseif(ARCH STREQUAL "amd64")
         ${REACTOS_SOURCE_DIR}/ntos/ke/amd64/thrdini.c
     ${REACTOS_SOURCE_DIR}/ntos/ps/amd64/psarchctx.c
         ${REACTOS_SOURCE_DIR}/ntos/ke/amd64/stubs.c
+        ${REACTOS_SOURCE_DIR}/ntos/ke/amd64/svctable.c
         ${REACTOS_SOURCE_DIR}/ntos/ke/amd64/traphandler.c
         ${REACTOS_SOURCE_DIR}/ntos/ke/amd64/usercall.c
         ${REACTOS_SOURCE_DIR}/ntos/ke/amd64/xstate.c)

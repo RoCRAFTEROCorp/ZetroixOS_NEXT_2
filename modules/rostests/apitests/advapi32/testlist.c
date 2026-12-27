@@ -42,6 +42,7 @@ extern void func_LogonUserNetwork(void);
 extern void func_IsTextUnicode(void);
 extern void func_SystemFunction004(void);
 extern void func_SystemFunction005(void);
+extern void func_TimeZoneEffectiveYears(void);
 extern void func_LocalSystemPrivileges(void);
 extern void func_LockServiceDatabase(void);
 extern void func_TokenDefaultDacl(void);
@@ -55,6 +56,7 @@ extern void func_WindowsVersionValues(void);
 extern void func_OpenTrace(void);
 extern void func_KernelLogger(void);
 extern void func_PrivilegeNames(void);
+extern void func_PrivateObjectOwner(void);
 extern void func_QueryServiceConfig(void);
 extern void func_QueryServiceConfig2(void);
 extern void func_QueryServiceSidType(void);
@@ -81,6 +83,7 @@ extern void func_RegGetValue(void);
 extern void func_RegQueryValueExW(void);
 extern void func_RegRenameKeySaved(void);
 extern void func_RegSetValueEx(void);
+extern void func_RegUserView(void);
 extern void func_RestrictedTokenUser(void);
 extern void func_RtlEncryptMemory(void);
 extern void func_SaferIdentifyLevel(void);
@@ -97,6 +100,7 @@ extern void func_ServiceProcessIsolation(void);
 extern void func_ServiceControlPipe(void);
 extern void func_ServiceCrash(void);
 extern void func_ServiceDependents(void);
+extern void func_ServiceDriverStatus(void);
 extern void func_ServiceInitialStatus(void);
 extern void func_ServiceDelayedStart(void);
 extern void func_ServiceDisplay(void);
@@ -113,6 +117,7 @@ extern void func_ServiceRemovalNotify(void);
 extern void func_TriggerInfo(void);
 extern void func_WaitChain(void);
 extern void func_ServiceNetwork(void);
+extern void func_ServiceObjectSecurity(void);
 extern void func_ServicePowerSetting(void);
 extern void func_ServiceStartTogether(void);
 extern void func_StartServiceCtrlDispatcher(void);
@@ -176,6 +181,7 @@ const struct test winetest_testlist[] =
     { "IsTextUnicode" , func_IsTextUnicode },
     { "SystemFunction004", func_SystemFunction004 },
     { "SystemFunction005", func_SystemFunction005 },
+    { "TimeZoneEffectiveYears", func_TimeZoneEffectiveYears },
     { "TokenDefaultDacl", func_TokenDefaultDacl },
     { "LocalSystemPrivileges", func_LocalSystemPrivileges },
     { "LockServiceDatabase" , func_LockServiceDatabase },
@@ -189,6 +195,7 @@ const struct test winetest_testlist[] =
     { "OpenTrace", func_OpenTrace },
     { "KernelLogger", func_KernelLogger },
     { "PrivilegeNames", func_PrivilegeNames },
+    { "PrivateObjectOwner", func_PrivateObjectOwner },
     { "QueryServiceConfig", func_QueryServiceConfig },
     { "QueryServiceConfig2", func_QueryServiceConfig2 },
     { "QueryServiceSidType", func_QueryServiceSidType },
@@ -215,6 +222,7 @@ const struct test winetest_testlist[] =
     { "RegQueryValueExW", func_RegQueryValueExW },
     { "RegRenameKeySaved", func_RegRenameKeySaved },
     { "RegSetValueEx", func_RegSetValueEx },
+    { "RegUserView", func_RegUserView },
     { "RestrictedTokenUser", func_RestrictedTokenUser },
     { "RtlEncryptMemory", func_RtlEncryptMemory },
     { "SaferIdentifyLevel", func_SaferIdentifyLevel },
@@ -231,6 +239,7 @@ const struct test winetest_testlist[] =
     { "ServiceControlPipe", func_ServiceControlPipe },
     { "ServiceCrash", func_ServiceCrash },
     { "ServiceDependents", func_ServiceDependents },
+    { "ServiceDriverStatus", func_ServiceDriverStatus },
     { "ServiceInitialStatus", func_ServiceInitialStatus },
     { "ServiceDelayedStart", func_ServiceDelayedStart },
     { "ServiceDisplay", func_ServiceDisplay },
@@ -247,6 +256,7 @@ const struct test winetest_testlist[] =
     { "TriggerInfo", func_TriggerInfo },
     { "WaitChain", func_WaitChain },
     { "ServiceNetwork", func_ServiceNetwork },
+    { "ServiceObjectSecurity", func_ServiceObjectSecurity },
     { "ServicePowerSetting", func_ServicePowerSetting },
     { "ServiceStartTogether", func_ServiceStartTogether },
     { "StartServiceCtrlDispatcher", func_StartServiceCtrlDispatcher },

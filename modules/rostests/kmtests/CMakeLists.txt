@@ -210,6 +210,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_ex/ExCallback.c
     ntos_ex/ExCallbackExtra.c
     ntos_ex/ExDoubleList.c
+    ntos_ex/ExEnumHandleTable.c
     ntos_ex/ExFastMutex.c
     ntos_ex/ExFastMutexExtra.c
     ntos_ex/ExHardError.c
@@ -235,6 +236,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_ex/ExTimeZone.c
     ntos_ex/ExSingleList.c
     ntos_ex/ExSystemInformation.c
+    ntos_ex/ExModuleInformation.c
     ntos_ex/ExSystemTimeCallback.c
     ntos_ex/ExTimer.c
     ntos_ex/ExTimerExtra.c
@@ -261,6 +263,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_fsrtl/FsRtlExtras.c
     ntos_ex/WheaApi.c
     ntos_ps/PsAvailableCpus.c
+    ntos_ps/PsCidTable.c
     ntos_ps/PsPrefetching.c
     ntos_io/IoBuildIoctlKM.c
     ntos_io/IoFileSystemPriority.c
@@ -283,6 +286,8 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_io/IoPlugPlayEvent.c
     ntos_io/IoTargetChangeAsync.c
     ntos_io/IoDeviceInterface.c
+    ntos_io/IoQueryFileDosDeviceName.c
+    ntos_io/IoEnumerateDeviceObjectList.c
     ntos_io/IoDeviceTextProperties.c
     ntos_io/IoDeviceSecurity.c
     ntos_io/IoDriverKey.c
@@ -364,6 +369,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_kd/KdUsbNetRules.c
     ksecdd/KsecBcrypt.c
     ksecdd/KsecBcryptKeyPair.c
+    ksecdd/KsecBcryptSign.c
     ntos_ke/KeDpcWatchdog.c
     ntos_ke/KeRcu.c
     ntos_ke/KeWddmExports.c
@@ -378,6 +384,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_ke/KeKernelStackOverflow.c
     ntos_ke/KeBugCheckCbKM.c
     ntos_ke/KeBugCheckStop.c
+    ntos_ke/KeServiceTable.c
     ntos_ke/KeSystemThreadException.c
     ntos_ke/KeUnhandledException.c
     ntos_ke/KeDevQueue.c
@@ -389,11 +396,13 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_ke/KeDpcInsertRace.c
     ntos_ke/KeDpcReadyThread.c
     ntos_ke/KeDpcRemove.c
+    ntos_ke/KeDriverExports.c
     ntos_ke/KeEvent.c
     ntos_ke/KeExpandKernelStack.c
     ntos_ke/KeFloatPointState.c
     ntos_ke/KeGuardedMutex.c
     ntos_ke/KeIpiKM.c
+    ntos_ke/KeNumberedLocks.c
     ntos_ke/KeIrql.c
     ntos_ke/KeCacheInvalidation.c
     ntos_ke/KeClockHeldOff.c
@@ -437,6 +446,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_mm/MmMapReserve.c
     ntos_mm/MmPhysical.c
     ntos_mm/MmPrefetchPages.c
+    ntos_mm/MmMappingContracts.c
     ntos_mm/MmReservedMapping.c
     ntos_mm/MmSelfMap.c
     ntos_mm/MmUserLayout.c
@@ -444,6 +454,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_mm/MmSection.c
     ntos_mm/MmSystemViewCache.c
     ntos_mm/MmSystemViewSpace.c
+    ntos_mm/MmUnloadedDrivers.c
     ntos_mm/MmWddm.c
     ntos_mm/MmPhysicalAddressRace.c
     ntos_mm/ZwAllocateVirtualMemory.c
@@ -490,6 +501,7 @@ list(APPEND KMTEST_DRV_SOURCE
     ntos_po/PoLockConsoleOnWake.c
     ntos_ps/PsNotify.c
     ntos_ps/PsNotifyKM.c
+    ntos_ps/PsNotifyLimit.c
     ntos_ps/PsEnergy.c
     ntos_ps/PsTls.c
     ntos_kse/Kse.c
@@ -554,6 +566,7 @@ list(APPEND KMTEST_DRV_SOURCE
     rtl/RtlTimeKM.c
     rtl/RtlIsValidOemCharacter.c
     rtl/RtlModern.c
+    rtl/RtlTokenMembership.c
     rtl/RtlRandomKM.c
     rtl/RtlRangeList.c
     rtl/RtlCmResource.c
@@ -816,6 +829,7 @@ list(APPEND KMTEST_SOURCE
     kernel32/SecureMemoryCache_user.c
     ntos_se/NtFilterToken.c
     ntos_se/SeLowBoxToken.c
+    rtl/RtlTokenMembership_user.c
     ntos_se/SeAuditAlarm.c
     ntos_se/SeSecurityDirectory.c
     ntos_se/SeSaclParts.c
@@ -987,6 +1001,7 @@ add_dependencies(kmtest_drivers
     ioswdeviceinuse_drv
     kernel32_drv
     mmmaplockedpagesspecifycache_drv
+    mmunload_drv
     ntcreatesection_drv
     batteryclassnotify_drv
     kspin_drv
