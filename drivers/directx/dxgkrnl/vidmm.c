@@ -2797,7 +2797,6 @@ NTSTATUS DxgkVidMmCreatePresentBinding(_In_ PDXGKRNL_DEVICE Device, _In_ PDXGKVM
     PDXGKVMM_ALLOCATION RollbackAllocations[1];
     DXGK_OPENALLOCATIONINFO OpenInfo;
     DXGKARG_OPENALLOCATION OpenArgs;
-    HANDLE OpenHandles[1];
     PVOID AllocationPrivateCopy = NULL;
     PVOID ResourcePrivateCopy = NULL;
     UINT ResourcePrivateSize = 0;
@@ -2806,7 +2805,6 @@ NTSTATUS DxgkVidMmCreatePresentBinding(_In_ PDXGKRNL_DEVICE Device, _In_ PDXGKVM
     BOOLEAN OpenSucceeded = FALSE;
     BOOLEAN Published = FALSE;
     NTSTATUS ActivationStatus;
-    NTSTATUS CloseStatus;
     NTSTATUS Status = STATUS_SUCCESS;
 
     PAGED_CODE();
@@ -2966,23 +2964,12 @@ NTSTATUS DxgkVidMmCreatePresentBinding(_In_ PDXGKRNL_DEVICE Device, _In_ PDXGKVM
     goto Cleanup;
 
 RollbackPublished:
+    ASSERT(!OpenSucceeded || OpenInfo.hDeviceSpecificAllocation == NULL);
     RollbackAllocations[0] = Binding;
-    OpenHandles[0] = OpenInfo.hDeviceSpecificAllocation;
-    ActivationStatus = DxgkpVidMmActivateUnpublishedDestroyBatch(RollbackBatch, RollbackAllocations, NULL, OpenHandles, OpenInfo.hDeviceSpecificAllocation != NULL ? OpenBindingGroup : NULL, Status, TRUE, OpenSucceeded && OpenInfo.hDeviceSpecificAllocation == NULL);
+    ActivationStatus = DxgkpVidMmActivateUnpublishedDestroyBatch(RollbackBatch, RollbackAllocations, NULL, NULL, NULL, Status, TRUE, OpenSucceeded);
     ASSERT(NT_SUCCESS(ActivationStatus));
     if (NT_SUCCESS(ActivationStatus))
     {
-        if (OpenInfo.hDeviceSpecificAllocation != NULL)
-        {
-            CloseStatus = DxgkpVidMmCloseReadyBindingGroup(Adapter, OpenBindingGroup);
-            if (NT_SUCCESS(CloseStatus))
-                DxgkpVidMmTryCommitDestroyBatch(RollbackBatch);
-            else
-            {
-                RollbackBatch->AwaitingStopBoundary = TRUE;
-                DxgkpVidMmQuarantineDestroyBatch(RollbackBatch);
-            }
-        }
         DxgkpVidMmFreeDestroyBatch(RollbackBatch);
         RollbackBatch = NULL;
         DxgkpVidMmDereferenceOpenBindingGroup(OpenBindingGroup);
@@ -4038,15 +4025,16 @@ Cleanup:
         RtlZeroMemory(Resource->OpenBindingScratch, (SIZE_T)AllocationCount * sizeof(*Resource->OpenBindingScratch));
         for (Index = 0; Index < AllocationCount; ++Index)
         {
-            Resource->OpenBindingScratch[Index] = OpenInfo[Index].hDeviceSpecificAllocation;
+            Resource->OpenBindingScratch[Index] = OpenSucceeded ? OpenInfo[Index].hDeviceSpecificAllocation : NULL;
             if (Resource->OpenBindingScratch[Index] != NULL)
                 CloseCount++;
         }
-        if (CloseCount != 0 || OpenSucceeded)
+        if (OpenSucceeded)
         {
             NTSTATUS CloseStatus;
-            BOOLEAN AwaitStopBoundary = OpenSucceeded && CloseCount == 0;
+            BOOLEAN AwaitStopBoundary = CloseCount == 0;
 
+            ASSERT(OpenBindingGroup != NULL);
             InterlockedExchange(&RollbackBatch->CompletionWaiter, AwaitStopBoundary ? 0 : 1);
             CloseStatus = DxgkpVidMmActivateUnpublishedDestroyBatch(RollbackBatch, Resource->OpenAllocations, Resource, Resource->OpenBindingScratch, CloseCount != 0 ? OpenBindingGroup : NULL, Status, TRUE, AwaitStopBoundary);
             ASSERT(NT_SUCCESS(CloseStatus));
@@ -4105,7 +4093,7 @@ Cleanup:
             }
         }
     }
-    if (!CleanupTransferred && Resource != NULL && OpenInfo != NULL)
+    if (!CleanupTransferred && OpenSucceeded && Resource != NULL && OpenInfo != NULL)
     {
         CloseCount = 0;
         for (Index = 0; Index < AllocationCount; ++Index)
@@ -9867,12 +9855,13 @@ DxgkpVidMmOpenCreatorAllocations(
     goto Cleanup;
 
 RollbackOpen:
-    for (Index = 0; Index < AllocationCount; ++Index)
+    for (Index = 0; OpenSucceeded && Index < AllocationCount; ++Index)
     {
         CloseHandles[Index] = OpenInfo[Index].hDeviceSpecificAllocation;
         if (OpenInfo[Index].hDeviceSpecificAllocation != NULL)
             CloseCount++;
     }
+    ASSERT(OpenSucceeded || CloseCount == 0);
     {
         PDXGKVMM_RESOURCE RollbackResource = Allocations[0]->Resource;
         NTSTATUS CloseStatus;
@@ -13971,15 +13960,57 @@ DxgkpVidMmPlaceWithApertureEviction(
     }
 }
 
+/* The segments the allocation can live in, the ones its miniport prefers first. */
+static ULONG
+DxgkpVidMmGetPlacementOrder(
+    _In_ PDXGKRNL_ADAPTER Adapter,
+    _In_ PDXGKVMM_ALLOCATION Allocation,
+    _Out_writes_to_(VIDMM_MAX_SEGMENTS, return) PULONG SegmentIds)
+{
+    D3DDDI_SEGMENTPREFERENCE Preferred = Allocation->PreferredSegment;
+    ULONG Preferences[5];
+    ULONG Ordered = 0;
+    ULONG Count = 0;
+    ULONG Index;
+
+    ASSERT(Adapter->SegmentCount <= VIDMM_MAX_SEGMENTS);
+
+    Preferences[0] = Preferred.SegmentId0;
+    Preferences[1] = Preferred.SegmentId1;
+    Preferences[2] = Preferred.SegmentId2;
+    Preferences[3] = Preferred.SegmentId3;
+    Preferences[4] = Preferred.SegmentId4;
+
+    for (Index = 0; Index < RTL_NUMBER_OF(Preferences) + Adapter->SegmentCount; ++Index)
+    {
+        ULONG SegmentId = Index < RTL_NUMBER_OF(Preferences) ? Preferences[Index]
+                                                             : Index - RTL_NUMBER_OF(Preferences) + 1;
+
+        if (SegmentId > Adapter->SegmentCount ||
+            !VidMmAllocationSupportsSegment(Allocation, SegmentId) ||
+            (Ordered & (1UL << (SegmentId - 1))) != 0)
+        {
+            continue;
+        }
+        Ordered |= 1UL << (SegmentId - 1);
+        SegmentIds[Count++] = SegmentId;
+    }
+    ASSERT(Count <= Adapter->SegmentCount);
+    return Count;
+}
+
 static NTSTATUS
-DxgkpVidMmMakeResidentOwned(
+DxgkpVidMmPlaceResidentOwned(
     _In_ PDXGKVMM_ALLOCATION Allocation,
     _In_ PDXGKRNL_ADAPTER Adapter,
+    _In_ BOOLEAN ApertureOnly,
     _In_ BOOLEAN DeferAperturePaging,
     _Out_opt_ PBOOLEAN OutAperturePagingRequired)
 {
     PDXGKRNL_SEGMENT Segments;
     NTSTATUS Status = STATUS_SUCCESS;
+    ULONG SegmentIds[VIDMM_MAX_SEGMENTS];
+    ULONG SegmentIdCount;
     ULONG i;
     BOOLEAN Placed = FALSE;
     BOOLEAN UserMapped;
@@ -14014,15 +14045,14 @@ DxgkpVidMmMakeResidentOwned(
     }
 
     Segments = ADAPTER_SEGMENTS(Adapter);
-    for (i = 0; i < Adapter->SegmentCount && !Placed; i++)
+    SegmentIdCount = DxgkpVidMmGetPlacementOrder(Adapter, Allocation, SegmentIds);
+    for (i = 0; i < SegmentIdCount && !Placed; i++)
     {
-        PDXGKRNL_SEGMENT Seg = &Segments[i];
+        PDXGKRNL_SEGMENT Seg = &Segments[SegmentIds[i] - 1];
 
-        if (!VidMmAllocationSupportsSegment(Allocation, Seg->SegmentId))
-            continue;
         if (VidMmSegmentIsAperture(Seg) && Allocation->SystemMemory == NULL)
             continue;
-        if (UserMapped && !VidMmSegmentIsAperture(Seg))
+        if ((UserMapped || ApertureOnly) && !VidMmSegmentIsAperture(Seg))
             continue;
         Status = DxgkVidMmTryPlaceInSegment(Seg, Allocation);
         if (NT_SUCCESS(Status))
@@ -14062,18 +14092,16 @@ DxgkpVidMmMakeResidentOwned(
         goto Cleanup;
     }
 
-    for (i = 0; i < Adapter->SegmentCount && !Placed; i++)
+    for (i = 0; i < SegmentIdCount && !Placed; i++)
     {
-        PDXGKRNL_SEGMENT Seg = &Segments[i];
+        PDXGKRNL_SEGMENT Seg = &Segments[SegmentIds[i] - 1];
         PDXGKVMM_ALLOCATION Victim;
         BOOLEAN VictimOffered;
         ULONG VictimPriority;
         ULONG AllocationPriority;
         ULONG VictimOwnerToken;
 
-        if (!VidMmAllocationSupportsSegment(Allocation, Seg->SegmentId))
-            continue;
-        if (VidMmSegmentIsAperture(Seg) || UserMapped)
+        if (VidMmSegmentIsAperture(Seg) || UserMapped || ApertureOnly)
             continue;
         ExAcquireFastMutex(&Seg->Lock);
         Victim = VidMmFindLowestPriorityResident(Seg);
@@ -14120,12 +14148,11 @@ DxgkpVidMmMakeResidentOwned(
         }
     }
 
-    for (i = 0; i < Adapter->SegmentCount && !Placed; i++)
+    for (i = 0; i < SegmentIdCount && !Placed; i++)
     {
-        PDXGKRNL_SEGMENT Seg = &Segments[i];
+        PDXGKRNL_SEGMENT Seg = &Segments[SegmentIds[i] - 1];
 
-        if (!VidMmAllocationSupportsSegment(Allocation, Seg->SegmentId) ||
-            !VidMmSegmentIsAperture(Seg) ||
+        if (!VidMmSegmentIsAperture(Seg) ||
             Seg->Flags.PitchAlignment ||
             Allocation->SystemMemory == NULL)
             continue;
@@ -14174,6 +14201,26 @@ DxgkpVidMmMakeResidentOwned(
                                              OutAperturePagingRequired);
 
 Cleanup:
+    return Status;
+}
+
+static NTSTATUS
+DxgkpVidMmMakeResidentOwned(
+    _In_ PDXGKVMM_ALLOCATION Allocation,
+    _In_ PDXGKRNL_ADAPTER Adapter,
+    _In_ BOOLEAN DeferAperturePaging,
+    _Out_opt_ PBOOLEAN OutAperturePagingRequired)
+{
+    NTSTATUS Status;
+
+    Status = DxgkpVidMmPlaceResidentOwned(Allocation, Adapter, FALSE, DeferAperturePaging, OutAperturePagingRequired);
+    /* Without a paging engine the content can only stay in system memory, where an aperture reaches it. */
+    if ((Status == STATUS_NOT_SUPPORTED || Status == STATUS_DEVICE_NOT_READY) && Allocation->SystemMemory != NULL)
+    {
+        ASSERT(!Allocation->Resident);
+        if (NT_SUCCESS(DxgkpVidMmPlaceResidentOwned(Allocation, Adapter, TRUE, DeferAperturePaging, OutAperturePagingRequired)))
+            Status = STATUS_SUCCESS;
+    }
     return Status;
 }
 
@@ -16093,8 +16140,7 @@ DxgkVidMmGetAllocationPrimaryAddress(
  * The GpuMmu content move Windows VidMm makes: both sides are mapped into
  * the paging process scratch area (UpdatePageTable + FlushTlb), the
  * miniport is asked for DXGK_OPERATION_VIRTUAL_TRANSFER between them, and
- * the scratch mappings are taken down once the move has retired.  The
- * scratch PTEs are 4 KB, so neither side is described as 64 KB pages.
+ * the scratch mappings are taken down once the move has retired.
  * STATUS_NOT_SUPPORTED lets the caller use the physical transfer.
  */
 static NTSTATUS
@@ -16106,6 +16152,7 @@ DxgkpVidMmTransferVirtual(
 {
     D3DGPU_VIRTUAL_ADDRESS SegmentVa = 0, SegmentTable = 0;
     D3DGPU_VIRTUAL_ADDRESS SystemVa = 0, SystemTable = 0;
+    BOOLEAN Segment64K = FALSE, System64K = FALSE;
     ULONG MdlOffset = MmGetMdlByteOffset(Mdl);
     DXGKRNL_PAGING_OP Op;
     NTSTATUS Status;
@@ -16118,10 +16165,10 @@ DxgkpVidMmTransferVirtual(
         return STATUS_NOT_SUPPORTED;
     }
     Status = DxgkGpuVaMapPagingScratch(Adapter, Allocation->SegmentId, Allocation->SegmentOffset,
-                                       NULL, Allocation->Size, &SegmentVa, &SegmentTable);
+                                       NULL, Allocation->Size, &SegmentVa, &SegmentTable, &Segment64K);
     if (NT_SUCCESS(Status))
         Status = DxgkGpuVaMapPagingScratch(Adapter, 0, 0, Mdl, (ULONGLONG)MdlOffset + Allocation->Size,
-                                           &SystemVa, &SystemTable);
+                                           &SystemVa, &SystemTable, &System64K);
     if (!NT_SUCCESS(Status))
     {
         /* No scratch space: the physical transfer still moves it. */
@@ -16155,7 +16202,12 @@ DxgkpVidMmTransferVirtual(
         Op.TransferDirection = DXGK_MEMORY_TRANSFER_LOCAL_TO_SYSTEM;
     }
     /* The table addresses are defined only with this legacy behaviour. */
-    if (!Adapter->GpuMmuCaps.LegacyBehaviors.SourcePageTableVaInTransfer)
+    if (Adapter->GpuMmuCaps.LegacyBehaviors.SourcePageTableVaInTransfer)
+    {
+        Op.Source64KBPages = ToSegment ? System64K : Segment64K;
+        Op.Destination64KBPages = ToSegment ? Segment64K : System64K;
+    }
+    else
     {
         Op.SourcePageTableVa = 0;
         Op.DestinationPageTableVa = 0;
@@ -16263,6 +16315,7 @@ DxgkpVidMmZeroFillPlacement(
     _In_ PDXGKVMM_ALLOCATION Allocation)
 {
     D3DGPU_VIRTUAL_ADDRESS Va = 0, Table = 0;
+    BOOLEAN Pages64K = FALSE;
     DXGKRNL_PAGING_OP Op;
     PDXGKRNL_SEGMENT Segment;
     NTSTATUS Status;
@@ -16292,7 +16345,7 @@ DxgkpVidMmZeroFillPlacement(
         DxgkGpuVaPagingScratchAvailable(Adapter) &&
         Adapter->PagingSystemDevice->hMiniportDevice != NULL &&
         NT_SUCCESS(DxgkGpuVaMapPagingScratch(Adapter, Allocation->SegmentId, Allocation->SegmentOffset,
-                                             NULL, Allocation->Size, &Va, &Table)))
+                                             NULL, Allocation->Size, &Va, &Table, &Pages64K)))
     {
         Op.Type = DxgkPagingOpFillVirtual;
         Op.hMiniportDevice = Adapter->PagingSystemDevice->hMiniportDevice;
