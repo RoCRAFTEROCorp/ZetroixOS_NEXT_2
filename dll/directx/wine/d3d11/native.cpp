@@ -34,6 +34,7 @@
 #include "nativeerror.h"
 #include "nativeadapter.h"
 #include "nativeremoved.h"
+#include "primary_reuse.h"
 #include "../d3d12/native12_shared.h"
 #include "../dxgi/swapchain_rules.h"
 
@@ -8591,6 +8592,8 @@ static void NativeSetOutputOwned(IDXGIOutput *output, BOOL owned)
     if (set) set(output, owned);
 }
 
+#include "native_capture.h"
+
 class NativeSwapChain final : public IDXGISwapChain4, public IDwmOverlaySwapChain, public NativeAllocation
 {
 public:
@@ -8725,16 +8728,26 @@ public:
                 Sleep(1);
         }
     }
+    void WaitPrimaryShown(UINT count)
+    {
+        UINT latency = device->maximum_frame_latency ? device->maximum_frame_latency : NATIVE_DEFAULT_LATENCY;
+        if (!NativePrimaryMayBeShown(count, latency)) return;
+        D3DKMT_WAITFORIDLE shown = {};
+        shown.hDevice = device->km_device;
+        NTSTATUS status = D3DKMTWaitForIdle(&shown);
+        if (status != STATUS_SUCCESS) ERR("The display may still read the next buffer, status %#lx.\n", status);
+    }
     bool composition = false;
     ULONGLONG dcomp_surface_token = 0;
     bool dcomp_published = false;
     HRESULT EnsureDCompSurface();
     HRESULT PublishDComp(NativeTexture2D *texture);
     void DestroyDCompSurface();
+    NativeCapture capture;
     bool exclusive = false;
     D3DDDI_VIDEO_PRESENT_SOURCE_ID scanout_source = 0;
-    NativeTexture2D *scanout[3] = {};
-    D3DKMT_HANDLE scanout_allocation[3] = {};
+    NativeTexture2D *scanout[NATIVE_SCANOUT_BUFFERS] = {};
+    D3DKMT_HANDLE scanout_allocation[NATIVE_SCANOUT_BUFFERS] = {};
     UINT scanout_next = 0;
     HRESULT EnterExclusive(IDXGIOutput *output);
     void LeaveExclusive();
@@ -10872,6 +10885,7 @@ HRESULT NativeSwapChain::EnterExclusive(IDXGIOutput *output)
     scanout_source = open.VidPnSourceId;
     scanout_next = 0;
     exclusive = true;
+    capture.Start(device, open.AdapterLuid, scanout_source, texture_desc.Width, texture_desc.Height, desc.Flags);
     return S_OK;
 }
 
@@ -10879,6 +10893,7 @@ void NativeSwapChain::LeaveExclusive()
 {
     NativeLock guard(device);
     if (!exclusive) return;
+    capture.Stop();
     D3DKMT_SETVIDPNSOURCEOWNER owner = {};
     owner.hDevice = device->km_device;
     D3DKMTSetVidPnSourceOwner(&owner);
@@ -11264,6 +11279,7 @@ HRESULT NativeSwapChain::PresentMeasured(UINT interval, UINT flags, const DXGI_P
             device->context->ResolveSubresource(resolved, 0, source, 0, desc.Format);
             source = resolved;
         }
+        WaitPrimaryShown(ARRAYSIZE(scanout));
         HRESULT hr = FillScanout(source, scanout[scanout_next]);
         if (FAILED(hr)) return hr;
         source = scanout[scanout_next];
@@ -11295,7 +11311,11 @@ HRESULT NativeSwapChain::PresentMeasured(UINT interval, UINT flags, const DXGI_P
      * output did not present a frame and must not advance buffer identities. */
     if (context.result != S_OK) return context.result;
     if (primary || exclusive ? !context.submitted : !context.composed) return E_FAIL;
-    if (exclusive) scanout_next = (scanout_next + 1) % ARRAYSIZE(scanout);
+    if (exclusive)
+    {
+        capture.Presented(source);
+        scanout_next = (scanout_next + 1) % ARRAYSIZE(scanout);
+    }
     if (!primary && !exclusive && sequence)
     {
         transport_valid = transport != NULL;
@@ -11339,7 +11359,7 @@ HRESULT NativeSwapChain::PresentMeasured(UINT interval, UINT flags, const DXGI_P
             if (primary_slot < ARRAYSIZE(primary_in_flight) &&
                 primary_in_flight[primary_slot])
             {
-                (void)WaitPrimaryRender();
+                WaitPrimaryShown(desc.BufferCount);
                 primary_in_flight[primary_slot] = false;
             }
         }

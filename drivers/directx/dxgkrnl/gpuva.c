@@ -2769,7 +2769,6 @@ DxgkGpuVaPlacePendingPageTables(
         }
         if (!NT_SUCCESS(Status))
         {
-            RtlZeroMemory(KernelVa, Bytes);
             Status = DxgkVidMmPlaceLocalPageTable(Adapter,
                                                   SegmentId,
                                                   Bytes,
@@ -2782,6 +2781,7 @@ DxgkGpuVaPlacePendingPageTables(
         }
         if (Status == STATUS_NOT_SUPPORTED)
         {
+            RtlZeroMemory(KernelVa, Bytes);
             Status = DxgkVidMmMapPageTableSegment(Adapter,
                                                   MiniportDeviceHandle,
                                                   SegmentId,
@@ -2798,10 +2798,11 @@ DxgkGpuVaPlacePendingPageTables(
                         Table->Level, SegmentId, Status);
             return Status;
         }
+        if (LocalVa != NULL)
+            RtlFillMemoryUlong(LocalVa, Bytes, 0);
         ExAcquireFastMutex(&Process->GpuVaLock);
         if (LocalVa != NULL)
         {
-            RtlCopyMemory(LocalVa, Table->KernelVa, Bytes);
             Table->ShadowVa = Table->KernelVa;
             Table->KernelVa = LocalVa;
         }
@@ -4602,6 +4603,7 @@ DxgkGpuVaCreateProcess(
     /* Initialize the WDDM 2.0 GPU VA space. */
     GpuVaInitializeRanges(Process);
     InitializeListHead(&Process->GpuVaPinList);
+    InitializeListHead(&Process->FenceStoragePageList);
     ExInitializeFastMutex(&Process->GpuVaLock);
     KeInitializeMutex(&Process->PageTableFlushMutex, 0);
     KeInitializeSpinLock(&Process->PageTableIdleLock);
@@ -4751,6 +4753,8 @@ DxgkGpuVaDestroyProcess(
         return;
 
 #if (REACTOS_WDDM_TARGET_LEVEL >= 2000)
+    DxgkSyncDetachProcessFenceStorage(Process);
+
     /* Free all GPU VA ranges. */
     ExAcquireFastMutex(&Process->GpuVaLock);
     ASSERT(IsListEmpty(&Process->GpuVaPendingUpdateList));
@@ -4835,6 +4839,26 @@ GpuVaAddressSpaceEnd(
     return GPUVA_DEFAULT_SPACE_SIZE;
 }
 
+static VOID
+GpuVaNoteDriverWindow(
+    _In_ PDXGKRNL_PROCESS       Process,
+    _In_ D3DGPU_VIRTUAL_ADDRESS MaxAddress)
+{
+    volatile LONG64 *Window = &Process->Adapter->GpuVaDriverWindow;
+    LONG64 Seen = InterlockedCompareExchange64(Window, 0, 0);
+    LONG64 Wanted = (LONG64)DxgkGpuVaCoreDriverWindow((ULONGLONG)Seen, MaxAddress, GpuVaAddressSpaceEnd(Process));
+
+    ASSERT(Wanted >= Seen);
+    while (Wanted > Seen)
+    {
+        const LONG64 Previous = InterlockedCompareExchange64(Window, Wanted, Seen);
+
+        if (Previous == Seen)
+            return;
+        Seen = Previous;
+    }
+}
+
 static D3DGPU_VIRTUAL_ADDRESS
 GpuVaFindUserRegion(
     _In_ PDXGKRNL_PROCESS       Process,
@@ -4845,8 +4869,9 @@ GpuVaFindUserRegion(
 {
     D3DGPU_VIRTUAL_ADDRESS Address;
     ULONGLONG Floor;
+    ULONGLONG DriverWindow = Process->Adapter != NULL ? (ULONGLONG)InterlockedCompareExchange64(&Process->Adapter->GpuVaDriverWindow, 0, 0) : 0;
 
-    if (DxgkGpuVaCoreUnboundedFloor(MinAddress, MaxAddress, GPUVA_START_ADDRESS, GpuVaAddressSpaceEnd(Process), &Floor))
+    if (DxgkGpuVaCoreUnboundedFloor(MinAddress, MaxAddress, GPUVA_START_ADDRESS, GpuVaAddressSpaceEnd(Process), DriverWindow, &Floor))
     {
         ASSERT(Floor > MinAddress);
         ASSERT(Floor < MaxAddress);
@@ -6182,6 +6207,8 @@ DxgkGpuVaMap(
     {
         const ULONGLONG Alignment = Allocation != NULL ? max(GPUVA_RESERVATION_ALIGNMENT, (ULONGLONG)Allocation->Alignment) : GPUVA_RESERVATION_ALIGNMENT;
 
+        if (Allocation != NULL && Allocation->ContextAllocation)
+            GpuVaNoteDriverWindow(Process, MaxAddress);
         ActualAddress = GpuVaFindUserRegion(Process, MinAddress, MaxAddress, SizeInBytes, Alignment);
         ASSERT((ActualAddress & (Alignment - 1)) == 0);
         if (ActualAddress == 0)
@@ -7803,6 +7830,8 @@ GpuVaRawEntry(
     const UCHAR *Raw;
 
     if (Table->KernelVa == NULL || Table->PlacementPending || Table->PagingVa != 0 || EntrySize == 0 || EntrySize > 16)
+        return 0;
+    if (Table->SegmentId != 0 && Table->SegmentMdl == NULL && Table->ShadowVa == NULL)
         return 0;
     Raw = (const UCHAR *)Table->KernelVa + (ULONGLONG)Index * EntrySize;
     if (EntrySize >= 8)

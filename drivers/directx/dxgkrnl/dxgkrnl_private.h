@@ -221,6 +221,24 @@ typedef struct _DXGKRNL_ALLOCATION       *PDXGKRNL_ALLOCATION;
 typedef struct _DXGKRNL_PROCESS           DXGKRNL_PROCESS;
 typedef struct _DXGKRNL_PROCESS          *PDXGKRNL_PROCESS;
 
+/* Fence values of one process in 64-byte slots of one page; DxgkSyncFenceStorageLock protects every field. */
+#define DXGK_FENCE_STORAGE_SLOT_SIZE 0x40
+#define DXGK_FENCE_STORAGE_SLOTS     (PAGE_SIZE / DXGK_FENCE_STORAGE_SLOT_SIZE)
+
+typedef struct _DXGKRNL_FENCE_STORAGE_PAGE
+{
+    LIST_ENTRY                  Link;
+    PDXGKRNL_PROCESS            Process;
+    PEPROCESS                   UserProcess;
+    PVOID                       KernelVa;
+    PMDL                        Mdl;
+    PVOID                       UserVa;
+    ULONGLONG                   GpuVa;
+    ULONG64                     UsedSlots;
+} DXGKRNL_FENCE_STORAGE_PAGE, *PDXGKRNL_FENCE_STORAGE_PAGE;
+
+C_ASSERT(DXGK_FENCE_STORAGE_SLOTS == 8 * sizeof(ULONG64));
+
 typedef struct _DXGKRNL_SUBMIT_DMA_BUFFER DXGKRNL_SUBMIT_DMA_BUFFER;
 typedef struct _DXGKRNL_SUBMIT_DMA_BUFFER *PDXGKRNL_SUBMIT_DMA_BUFFER;
 
@@ -1010,6 +1028,9 @@ struct _DXGKRNL_ADAPTER
     DXGK_GPUMMUCAPS             GpuMmuCaps;
     BOOLEAN                     GpuMmuCapsValid;
 
+    /* End of the low GPU addresses the miniport asked for with its context allocations, zero when it has not. */
+    volatile LONG64             GpuVaDriverWindow;
+
     /* Miniport-declared page-table geometry, index 0 = leaf level. */
     DXGK_PAGE_TABLE_LEVEL_DESC  PageTableLevels[DXGK_MAX_PAGE_TABLE_LEVELS];
     BOOLEAN                     PageTableLevelsValid;
@@ -1406,11 +1427,15 @@ struct _DXGKRNL_ADAPTER
     WORK_QUEUE_ITEM             TdrWorkItem;
     volatile LONG               TdrWorkQueued;
     ULONG                       TdrWorkFence;
+    ULONG                       TdrWorkPreemption;
     ULONG                       TdrWorkNode;
     ULONG                       TdrWorkEngine;
     /* Set when an OS-handled timed operation expires: the next TDR pass
      * resets the adapter whether or not a submission is stuck. */
     volatile LONG               TdrResetRequested;
+    /* Evictions whose freed memory is still reachable through old GPU mappings. */
+    volatile LONG               StaleMappingRetries;
+    volatile LONG               StaleMappingsUntilReset;
     /* The requested reset gives the display back after a debugger stop, so it is no GPU failure */
     volatile LONG               TdrStopScreenReset;
     ULONG                       TdrLastObservedFence;
@@ -1509,6 +1534,8 @@ struct _DXGKRNL_ADAPTER
      * DXGK_INTERRUPT_DMA_COMPLETED for their submission fence.
      */
     KSPIN_LOCK                  SubmitDmaLock;
+    SINGLE_LIST_ENTRY           WithdrawnDma;
+    ULONG                       NodeWithdrawnThrough[DXGK_MAX_TRACKED_NODES];
     LIST_ENTRY                  SubmitDmaListHead;
     LIST_ENTRY                  SubmitDmaRetireListHead;
     LIST_ENTRY                  DmaBufferDestroyListHead;
@@ -1529,6 +1556,7 @@ struct _DXGKRNL_ADAPTER
     KEVENT                      SubmitDmaReservationsDrainedEvent;
     volatile LONG               NextSubmissionFenceId;
     KMUTEX                      SubmissionOrderMutex;
+    volatile LONG               RetryAfterSubmission;
     volatile ULONG              LastCompletedSubmissionFenceId;
     volatile ULONG              NodeLastSubmittedFenceId[DXGK_MAX_TRACKED_NODES];
     volatile ULONG              NodeLastCompletedFenceId[DXGK_MAX_TRACKED_NODES];
@@ -2336,6 +2364,8 @@ struct _DXGKRNL_PROCESS
      * must not run while the lock raises IRQL.  The span touched under the
      * lock is accumulated here and flushed once the lock is released.
      */
+    /* DXGKRNL_FENCE_STORAGE_PAGE.Link entries, under DxgkSyncFenceStorageLock. */
+    LIST_ENTRY                  FenceStoragePageList;
     BOOLEAN                     PageTableUpdatePending;
     D3DGPU_VIRTUAL_ADDRESS      PageTableUpdateStart;
     D3DGPU_VIRTUAL_ADDRESS      PageTableUpdateEnd;
@@ -2511,6 +2541,9 @@ typedef struct _DXGKRNL_SYNC_OBJECT
     /* GPU VA of the value page in the creating process's address space
      * (CPU_VIRTUAL GpuMmu adapters only), 0 when not mapped. */
     D3DGPU_VIRTUAL_ADDRESS      MonitoredValueGpuVa;
+    /* The storage page whose slot holds the value; NULL when the fence owns a page of its own. */
+    PDXGKRNL_FENCE_STORAGE_PAGE FenceStoragePage;
+    ULONG                       FenceStorageSlot;
 #if (REACTOS_WDDM_TARGET_LEVEL >= 2200)
     UINT                        MonitoredEngineAffinity;
     EX_RUNDOWN_REF              MonitoredInterruptRundown;
@@ -3464,7 +3497,7 @@ VOID
 DxgkMarkAdapterProcessTablesLost(
     _In_ PDXGKRNL_ADAPTER Adapter);
 
-VOID
+BOOLEAN
 DxgkRefreshAllocationMappings(
     _In_ PDXGKRNL_ADAPTER Adapter,
     _In_ PDXGKVMM_ALLOCATION Allocation,
@@ -4139,6 +4172,10 @@ DxgkSyncObjectAttachMonitoredPage(
     _In_ D3DDDI_SYNCHRONIZATIONOBJECT_FLAGS Flags,
     _Out_ PVOID *UserVa,
     _Out_opt_ D3DGPU_VIRTUAL_ADDRESS *GpuVa);
+
+VOID
+DxgkSyncDetachProcessFenceStorage(
+    _In_ PDXGKRNL_PROCESS Process);
 
 VOID
 NTAPI
@@ -5513,6 +5550,24 @@ NTSTATUS
 NTAPI
 DxgkFlushDmaBufferForSubmission(
     _In_ PDXGKRNL_DMA_BUFFER DmaBuffer);
+
+/* The two halves of the flush, for a submitter that must not fail once its work is queued. The description covers the
+ * submission range; flushing and releasing it both free it. */
+NTSTATUS
+NTAPI
+DxgkDescribeDmaBufferForFlush(
+    _In_ PDXGKRNL_DMA_BUFFER DmaBuffer,
+    _Outptr_result_maybenull_ PMDL *OutMdl);
+
+VOID
+NTAPI
+DxgkFlushDescribedDmaBuffer(
+    _In_opt_ PMDL Mdl);
+
+VOID
+NTAPI
+DxgkReleaseDescribedDmaBuffer(
+    _In_opt_ PMDL Mdl);
 
 BOOLEAN
 DxgkMeasureDmaPrivateData(
